@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { Layers } from 'lucide-react';
-import { DIE_ATLAS, DIE_ATLAS_URL, getDieFrame } from '../assets/atlas';
+import {
+  DIE_ATLAS,
+  DIE_ATLAS_URL,
+  DIE_TRAY_URL,
+  getDieFrame,
+} from '../assets/atlas';
 import type { RoundPhase } from '../game/types';
 import { ChipStackView } from './ChipStackView';
 
@@ -16,16 +20,7 @@ interface CenterHubProps {
   dieRollSeq?: number;
 }
 
-const PHASE_LABEL: Record<RoundPhase, string> = {
-  CHOOSE_REVEAL: '공개 카드 선택',
-  BETTING_1: '1차 베팅',
-  HIT_STAY: 'HIT / STAY',
-  BETTING_2: '2차 베팅',
-  SHOWDOWN: '쇼다운 결과',
-  MATCH_END: '매치 종료',
-};
-
-const DIE_SIZE_PX = 52;
+const DIE_SIZE_PX = 46;
 const DIE_TUMBLE_KEYS = ['d8_0', 'd8_1', 'd8_2', 'd8_3', 'd8_4', 'd8_5', 'd8_6', 'd8_7'];
 const DIE_TUMBLE_MS = 420;
 
@@ -52,7 +47,6 @@ function getDieSpriteStyle(key: string, sizePx: number) {
 
 function OctaDieBadge({ value, dieRollSeq = 0 }: { value: number; dieRollSeq?: number }) {
   const [dieAtlasReady, setDieAtlasReady] = useState(false);
-  const useAtlas = dieAtlasReady;
   const [rolling, setRolling] = useState(false);
   const [frameKey, setFrameKey] = useState<string>('d8_rest');
   const prevSeqRef = useRef<number>(dieRollSeq);
@@ -108,7 +102,7 @@ function OctaDieBadge({ value, dieRollSeq = 0 }: { value: number; dieRollSeq?: n
     };
   }, [dieRollSeq]);
 
-  const spriteStyle = useAtlas ? getDieSpriteStyle(frameKey, DIE_SIZE_PX) : null;
+  const spriteStyle = dieAtlasReady ? getDieSpriteStyle(frameKey, DIE_SIZE_PX) : null;
 
   return (
     <div
@@ -137,14 +131,12 @@ function OctaDieBadge({ value, dieRollSeq = 0 }: { value: number; dieRollSeq?: n
               ...spriteStyle,
             }}
           />
-          {!rolling && (
-            <span className="die-number-overlay tnum">{value}</span>
-          )}
+          {!rolling && <span className="die-number-overlay tnum">{value}</span>}
         </>
       ) : (
         <svg
-          width="48"
-          height="48"
+          width="44"
+          height="44"
           viewBox="0 0 48 48"
           style={{ display: 'block', flexShrink: 0 }}
           aria-hidden="true"
@@ -158,9 +150,9 @@ function OctaDieBadge({ value, dieRollSeq = 0 }: { value: number; dieRollSeq?: n
           </defs>
           <polygon
             points="15,3 33,3 45,15 45,33 33,45 15,45 3,33 3,15"
-            fill="#1A2130"
+            fill="#17201C"
             stroke="url(#dieGoldGrad)"
-            strokeWidth="2.2"
+            strokeWidth="2.4"
           />
           <polygon
             points="17,7 31,7 41,17 41,31 31,41 17,41 7,31 7,17"
@@ -193,65 +185,85 @@ export function CenterHub({
   currentBet,
   roundBetCap,
   phase,
-  isHumanTurn,
   potBounceSeq = 0,
   dieRollSeq = 0,
 }: CenterHubProps) {
+  const [trayError, setTrayError] = useState(false);
+
+  const deckLayers =
+    deckRemaining <= 0
+      ? 0
+      : deckRemaining <= 8
+        ? 1
+        : deckRemaining <= 16
+          ? 2
+          : deckRemaining <= 25
+            ? 3
+            : 4;
+
+  const isBetting = phase === 'BETTING_1' || phase === 'BETTING_2';
+
   return (
-    <div className="center-hub-wrap">
-      <div className={`hub-phase-chip ${isHumanTurn ? 'active' : ''}`}>
-        <span
-          style={{
-            width: '6px',
-            height: '6px',
-            minWidth: '6px',
-            minHeight: '6px',
-            borderRadius: '50%',
-            background: isHumanTurn ? 'var(--gold-bright)' : 'var(--text-muted)',
-          }}
-        />
-        <span>{PHASE_LABEL[phase]}</span>
+    <div className="felt-hero-assembly">
+      {/* Octagonal Gold Die Tray + 3D d8 Die + Single LIMIT Badge */}
+      <div className="felt-die-tray-slot">
+        <div className="die-tray-wrap">
+          {!trayError ? (
+            <img
+              src={DIE_TRAY_URL}
+              alt=""
+              className="die-tray-img"
+              draggable={false}
+              onError={() => setTrayError(true)}
+            />
+          ) : (
+            <div className="die-tray-fallback" aria-hidden="true" />
+          )}
+          <div className="die-tray-center">
+            <OctaDieBadge value={limit} dieRollSeq={dieRollSeq} />
+          </div>
+        </div>
+        <span className="felt-limit-pill tnum">LIMIT {limit}</span>
       </div>
 
-      <div className="center-hub">
-        <div className="hub-top-row">
-          <div className="hub-die-block">
-            <OctaDieBadge value={limit} dieRollSeq={dieRollSeq} />
-            <div className="hub-die-meta">
-              <span className="hub-label">한계 숫자</span>
-              <span className="hub-limit-value tnum">{limit}</span>
-            </div>
+      {/* Centered Mini Deck + POT Cluster Row (zero seat overlap in 3p/4p/5p at 360px!) */}
+      <div className="felt-bottom-hero-row">
+        <div
+          className={`felt-deck-stack ${deckRemaining === 0 ? 'is-empty' : ''}`}
+          aria-label={`남은 덱 ${deckRemaining}장`}
+        >
+          <div className="mini-deck-cards">
+            {deckLayers > 0 ? (
+              Array.from({ length: deckLayers }).map((_, i) => (
+                <span
+                  key={i}
+                  className="mini-deck-layer"
+                  style={{
+                    transform: `translate(${-i * 1.1}px, ${-i * 1.6}px)`,
+                    zIndex: i + 1,
+                  }}
+                />
+              ))
+            ) : (
+              <span className="mini-deck-empty-outline" />
+            )}
           </div>
-
-          <div className={`hub-deck-pill tnum ${deckRemaining === 0 ? 'empty' : ''}`}>
-            <span
-              className="icon-box"
-              style={{ width: '14px', height: '14px', minWidth: '14px', minHeight: '14px' }}
-            >
-              <Layers size={13} />
-            </span>
-            <span>덱 {deckRemaining}</span>
-          </div>
+          <span className={`mini-deck-count tnum ${deckRemaining === 0 ? 'empty' : ''}`}>
+            {deckRemaining === 0 ? 'EMPTY' : deckRemaining}
+          </span>
         </div>
 
         <div
           key={`pot-${potBounceSeq}`}
-          className={`hub-pot-bar ${potBounceSeq > 0 ? 'pot-bounce' : ''}`}
+          className={`felt-pot-slot ${potBounceSeq > 0 ? 'pot-bounce' : ''}`}
           data-pot-anchor="true"
         >
-          <div className="hub-pot-left">
-            <ChipStackView amount={pot} size="xs" maxStacks={3} />
-            <span className="hub-pot-label">POT</span>
+          <div className="felt-pot-chips">
+            <ChipStackView amount={pot} size="sm" maxStacks={3} />
           </div>
-          <span className="hub-pot-value tnum">{pot}</span>
-        </div>
-
-        <div className="hub-bet-meta tnum">
-          <span className="hub-bet-item">
-            베팅 <strong>{currentBet}</strong>
-          </span>
-          <span className="hub-bet-item">
-            상한(Cap) <strong>{roundBetCap}</strong>
+          <span className="felt-pot-pill tnum">POT {pot}</span>
+          <span className={`felt-bet-meta tnum ${isBetting ? 'is-active' : ''}`}>
+            베팅 {currentBet} · Cap {roundBetCap}
           </span>
         </div>
       </div>

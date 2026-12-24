@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { Crown, Sparkles } from 'lucide-react';
+import { Crown, Sparkles, Trophy } from 'lucide-react';
 import type { RoundVfxBanner } from '../hooks/useChipFlights';
 
 interface VictoryVfxLayerProps {
@@ -99,8 +99,8 @@ export function VictoryVfxLayer({
 
       let aliveCount = 0;
       for (const p of particles) {
-        p.vy += 170 * dt; // gravity
-        p.vx *= 1 - 0.7 * dt; // air drag
+        p.vy += 170 * dt;
+        p.vx *= 1 - 0.7 * dt;
         p.vy *= 1 - 0.35 * dt;
         p.wobblePhase += p.wobbleSpeed * dt;
         p.x += (p.vx + Math.sin(p.wobblePhase) * 28) * dt;
@@ -150,20 +150,20 @@ export function VictoryVfxLayer({
     };
   }, [confettiTriggerSeq]);
 
-  const showBanner = banner && banner.kind !== 'champion';
-
   return (
     <div className="victory-vfx-layer" aria-hidden="true">
       <canvas ref={canvasRef} className="confetti-canvas" />
 
-      {showBanner && (
+      {banner && (
         <div className={`vfx-banner kind-${banner.kind}`}>
           <div className="vfx-banner-title">
             <span
               className="icon-box"
               style={{ width: '16px', height: '16px', minWidth: '16px', minHeight: '16px' }}
             >
-              {banner.kind === 'human_win' ? (
+              {banner.kind === 'champion' ? (
+                <Trophy size={15} />
+              ) : banner.kind === 'human_win' ? (
                 <Crown size={15} />
               ) : (
                 <Sparkles size={14} />

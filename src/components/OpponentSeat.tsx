@@ -1,13 +1,9 @@
+import { useState } from 'react';
 import { Coins, Sparkles } from 'lucide-react';
-import type { Persona, PlayerState } from '../game/types';
+import { getPlayerAvatarUrl } from '../assets/avatars';
+import type { PlayerState } from '../game/types';
+import { getOpponentOverlapMargin, type ToastDir } from '../utils/tableLayout';
 import { CardView } from './CardView';
-
-const PERSONA_SHORT: Record<Persona, string> = {
-  calculator: '확률형',
-  bluffer: '블러퍼',
-  cautious: '신중형',
-  aggressive: '공격형',
-};
 
 interface OpponentSeatProps {
   player: PlayerState;
@@ -16,6 +12,7 @@ interface OpponentSeatProps {
   revealAll?: boolean;
   compact?: boolean;
   toastText?: string | null;
+  toastDir?: ToastDir;
   displayChips?: number;
   deltaChipBadge?: number | null;
   isRoundWinner?: boolean;
@@ -30,19 +27,20 @@ export function OpponentSeat({
   revealAll = false,
   compact = false,
   toastText,
+  toastDir = 'down',
   displayChips,
   deltaChipBadge = null,
   isRoundWinner = false,
   isCalmWinner = false,
   isBonusWinner = false,
 }: OpponentSeatProps) {
-  const personaLabel = player.persona ? PERSONA_SHORT[player.persona] : '';
-  const visibleSum = player.hand.reduce(
-    (acc, c) => (c.revealed || revealAll ? acc + c.value : acc),
-    0,
-  );
-  const hasVisible = player.hand.some((c) => c.revealed || revealAll);
+  const [avatarError, setAvatarError] = useState(false);
+  const avatarUrl = getPlayerAvatarUrl(player);
+  const avatarPx = compact ? 34 : 40;
   const shownChips = displayChips ?? player.chips;
+  const cardSize = compact && player.hand.length >= 4 ? 'xs' : 'sm';
+  const overlapPx = getOpponentOverlapMargin(player.hand.length, compact);
+  const initial = player.name.slice(0, 1);
 
   const classes = [
     'seat-card',
@@ -79,88 +77,91 @@ export function OpponentSeat({
         </div>
       )}
 
-      <div className="seat-top-row">
-        <div className="seat-name-wrap">
+      {/* Avatar + Name/Chips Row */}
+      <div className="seat-profile-row">
+        <div
+          className={`seat-avatar-ring ${isTurn ? 'is-turn' : ''}`}
+          style={{
+            width: `${avatarPx}px`,
+            height: `${avatarPx}px`,
+            minWidth: `${avatarPx}px`,
+            minHeight: `${avatarPx}px`,
+          }}
+        >
+          {!avatarError ? (
+            <img
+              src={avatarUrl}
+              alt={player.name}
+              draggable={false}
+              onError={() => setAvatarError(true)}
+              style={{
+                width: '100%',
+                height: '100%',
+                objectFit: 'cover',
+                borderRadius: '50%',
+                display: 'block',
+              }}
+            />
+          ) : (
+            <span className="seat-avatar-fallback">{initial}</span>
+          )}
           {isDealer && (
-            <span className="seat-dealer-star" title="선 플레이어">
+            <span className="seat-dealer-badge" title="선 플레이어">
               선
             </span>
           )}
+        </div>
+
+        <div className="seat-info-col">
           <span className="seat-name">{player.name}</span>
-        </div>
-
-        <div className="seat-badges">
-          {player.eliminated ? (
-            <span className="status-badge out">OUT</span>
-          ) : player.folded ? (
-            <span className="status-badge fold">FOLD</span>
-          ) : player.stayed ? (
-            <span className="status-badge stay">STAY</span>
-          ) : isTurn ? (
-            <span className="status-badge turn">THINK</span>
-          ) : null}
+          <div className="seat-chip-status-row">
+            <span className="seat-chips tnum">
+              <span
+                className="icon-box"
+                style={{ width: '11px', height: '11px', minWidth: '11px', minHeight: '11px' }}
+              >
+                <Coins size={10} />
+              </span>
+              {shownChips}
+            </span>
+            {player.eliminated ? (
+              <span className="status-badge out">OUT</span>
+            ) : player.folded ? (
+              <span className="status-badge fold">FOLD</span>
+            ) : player.stayed ? (
+              <span className="status-badge stay">STAY</span>
+            ) : isTurn ? (
+              <span className="status-badge turn">THINK</span>
+            ) : null}
+          </div>
         </div>
       </div>
 
-      <div className="seat-meta-row">
-        <span className="seat-chips tnum">
-          <span
-            className="icon-box"
-            style={{ width: '12px', height: '12px', minWidth: '12px', minHeight: '12px' }}
-          >
-            <Coins size={11} />
-          </span>
-          {shownChips}
-        </span>
-
-        <span className="seat-commit tnum">
-          {player.eliminated
-            ? personaLabel || '탈락'
-            : `${player.hand.length}장${player.committedThisRound > 0 ? ` · ${player.committedThisRound}` : ''}`}
-        </span>
-      </div>
-
+      {/* Cards Row — overflow: visible with automatic overlap so HIT cards never clip */}
       {!player.eliminated && (
-        <div
-          className="seat-cards-row"
-          title={hasVisible ? `공개 합: ${visibleSum}` : '비공개'}
-        >
-          {player.hand.map((card) => {
+        <div className="seat-cards-row">
+          {player.hand.map((card, idx) => {
             const showFace = revealAll || card.revealed;
             return (
               <CardView
                 key={card.id}
                 card={card}
                 faceDown={!showFace}
-                size="sm"
+                size={cardSize}
                 showRevealRibbon={false}
                 dimmed={player.folded}
+                fanStyle={{
+                  marginLeft: idx === 0 ? '0px' : `${overlapPx}px`,
+                  zIndex: idx + 1,
+                }}
               />
             );
           })}
         </div>
       )}
 
-      {!player.eliminated && hasVisible && !compact && (
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            fontSize: '9.5px',
-            color: 'var(--text-muted)',
-            marginTop: '-1px',
-          }}
-        >
-          <span>{personaLabel}</span>
-          <span className="tnum" style={{ color: 'var(--cyan)' }}>
-            공개합 {visibleSum}
-          </span>
-        </div>
-      )}
-
       {toastText && (
-        <div className="seat-toast" aria-live="polite">
+        <div className={`seat-toast dir-${toastDir}`} aria-live="polite">
           {toastText}
         </div>
       )}

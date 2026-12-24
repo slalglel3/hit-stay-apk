@@ -58,7 +58,7 @@ export function ActionBar({
 
   if (phase === 'SHOWDOWN' || phase === 'MATCH_END') {
     return (
-      <div className="action-bar">
+      <div className="action-bar console-panel">
         <button type="button" className="act-btn gold" onClick={onOpenShowdown}>
           <span
             className="icon-box"
@@ -81,7 +81,7 @@ export function ActionBar({
           ? `${thinkingName} 고민 중`
           : '상대 턴 진행 중';
     return (
-      <div className="action-bar">
+      <div className="action-bar console-panel">
         <div className="thinking-bar">
           <span>{label}</span>
           <span className="thinking-dots" aria-hidden="true">
@@ -97,11 +97,11 @@ export function ActionBar({
   if (phase === 'CHOOSE_REVEAL') {
     const hasSelection = selectedRevealCardId !== null;
     return (
-      <div className="action-bar">
+      <div className="action-bar console-panel">
         <div className="action-hint">
           {hasSelection
-            ? `선택한 카드 [${selectedRevealValue}]를 상대에게 공개합니다`
-            : '공개할 카드 1장을 위에서 탭해 선택하세요'}
+            ? `선택한 카드 [${selectedRevealValue}]를 공개합니다`
+            : '공개할 카드 1장을 탭해 선택하세요'}
         </div>
         <button
           type="button"
@@ -126,33 +126,33 @@ export function ActionBar({
   if (phase === 'HIT_STAY') {
     const deckEmpty = deckRemaining <= 0;
     return (
-      <div className="action-bar">
+      <div className="action-bar console-panel">
         {deckEmpty && (
-          <div className="action-hint" style={{ color: 'var(--crimson)' }}>
-            덱이 모두 소진되어 HIT할 수 없습니다 (STAY 진행)
+          <div className="action-hint" style={{ color: '#FF9A9A' }}>
+            덱 소진 — HIT 불가 (STAY 진행)
           </div>
         )}
         <div className="action-row">
           <button
             type="button"
-            className="act-btn gold"
+            className="act-btn hit-neon"
             disabled={deckEmpty}
             onClick={onHit}
           >
             <span
               className="icon-box"
-              style={{ width: '16px', height: '16px', minWidth: '16px', minHeight: '16px' }}
+              style={{ width: '18px', height: '18px', minWidth: '18px', minHeight: '18px' }}
             >
-              <Plus size={16} />
+              <Plus size={18} strokeWidth={3} />
             </span>
-            <span>HIT (+1)</span>
+            <span>{deckEmpty ? '덱 소진' : 'HIT'}</span>
           </button>
-          <button type="button" className="act-btn emerald" onClick={onStay}>
+          <button type="button" className="act-btn stay-neon" onClick={onStay}>
             <span
               className="icon-box"
-              style={{ width: '16px', height: '16px', minWidth: '16px', minHeight: '16px' }}
+              style={{ width: '17px', height: '17px', minWidth: '17px', minHeight: '17px' }}
             >
-              <Hand size={15} />
+              <Hand size={16} strokeWidth={2.5} />
             </span>
             <span>STAY</span>
           </button>
@@ -183,15 +183,15 @@ export function ActionBar({
   };
 
   return (
-    <div className="action-bar">
+    <div className="action-bar console-panel">
       {raiseOpen && betBounds.canRaise && (
         <div className="raise-panel">
           <div className="raise-top tnum">
             <span style={{ color: 'var(--text-muted)', fontWeight: 700 }}>
-              총 투입액 기준 (Cap {maxR})
+              총 투입 (Cap {maxR})
             </span>
-            <span style={{ color: 'var(--gold-bright)', fontWeight: 900, fontSize: '14px' }}>
-              {safeTarget} 칩{' '}
+            <span style={{ color: 'var(--gold-bright)', fontWeight: 900, fontSize: '13.5px' }}>
+              {safeTarget}칩{' '}
               <span style={{ color: 'var(--text-secondary)', fontSize: '11px', fontWeight: 600 }}>
                 (+{extraFromCurrent})
               </span>
@@ -215,7 +215,7 @@ export function ActionBar({
               className={`raise-quick-btn ${safeTarget === minR ? 'active' : ''}`}
               onClick={() => setRaiseTarget(minR)}
             >
-              Min ({minR})
+              +1 ({minR})
             </button>
             <button
               type="button"
@@ -229,7 +229,7 @@ export function ActionBar({
               className={`raise-quick-btn ${safeTarget === maxR ? 'active' : ''}`}
               onClick={() => setRaiseTarget(maxR)}
             >
-              Max ({maxR})
+              MAX ({maxR})
             </button>
           </div>
 
@@ -237,7 +237,7 @@ export function ActionBar({
             <button
               type="button"
               className="act-btn ghost"
-              style={{ flex: '0 0 80px', minHeight: '40px', fontSize: '12.5px' }}
+              style={{ flex: '0 0 74px', minHeight: '40px', fontSize: '12.5px' }}
               onClick={() => setRaiseOpen(false)}
             >
               취소

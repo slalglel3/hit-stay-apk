@@ -56,7 +56,6 @@ export function ChipFlightLayer({ flights, onLand }: ChipFlightLayerProps) {
   useEffect(() => {
     const activeIds = new Set(flights.map((f) => f.id));
 
-    // Clean stale entries when flights are cleared/skipped
     for (const id of startTimesRef.current.keys()) {
       if (!activeIds.has(id)) {
         startTimesRef.current.delete(id);
@@ -82,6 +81,7 @@ export function ChipFlightLayer({ flights, onLand }: ChipFlightLayerProps) {
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     if (prefersReduced) {
+      // Land items immediately without breaking Stage 2 celebration timers in useChipFlights
       for (const item of flights) {
         if (!landedIdsRef.current.has(item.id)) {
           landedIdsRef.current.add(item.id);
@@ -94,7 +94,7 @@ export function ChipFlightLayer({ flights, onLand }: ChipFlightLayerProps) {
     const tick = (now: number) => {
       const currentFlights = flightsRef.current;
       let hasPending = false;
-      const atlasReady = useAtlasRef.current;
+      const ready = useAtlasRef.current;
 
       for (const item of currentFlights) {
         if (landedIdsRef.current.has(item.id)) continue;
@@ -123,7 +123,11 @@ export function ChipFlightLayer({ flights, onLand }: ChipFlightLayerProps) {
           u * u * item.fromX + 2 * u * eased * item.ctrlX + eased * eased * item.toX;
         const y =
           u * u * item.fromY + 2 * u * eased * item.ctrlY + eased * eased * item.toY;
-        const scale = 1 + 0.22 * Math.sin(rawT * Math.PI);
+
+        const fromS = Number.isFinite(item.fromScale) ? item.fromScale : 1;
+        const toS = Number.isFinite(item.toScale) ? item.toScale : 1;
+        const baseScale = fromS + (toS - fromS) * eased;
+        const scale = baseScale + 0.22 * Math.sin(rawT * Math.PI);
         const rot = item.spinDeg * eased;
 
         if (el) {
@@ -132,7 +136,7 @@ export function ChipFlightLayer({ flights, onLand }: ChipFlightLayerProps) {
           el.style.transform = `translate3d(${x - half}px, ${y - half}px, 0) scale(${scale}) rotate(${rot}deg)`;
 
           const frameIdx = Math.floor(rawT * SPIN_FRAME_COUNT * 1.5) % SPIN_FRAME_COUNT;
-          const sprite = getSpriteBackgroundStyle(item.denom, frameIdx, atlasReady);
+          const sprite = getSpriteBackgroundStyle(item.denom, frameIdx, ready);
           if (sprite) {
             el.style.backgroundImage = `url(${CHIPS_ATLAS_URL})`;
             el.style.backgroundSize = sprite.backgroundSize;
@@ -186,7 +190,6 @@ export function ChipFlightLayer({ flights, onLand }: ChipFlightLayerProps) {
 
   return (
     <div className="chip-flight-layer" aria-hidden="true">
-      {/* Hidden preload so first chip flight never flashes blank */}
       <img
         src={CHIPS_ATLAS_URL}
         alt=""
@@ -204,6 +207,7 @@ export function ChipFlightLayer({ flights, onLand }: ChipFlightLayerProps) {
 
       {flights.map((item) => {
         const sprite = getSpriteBackgroundStyle(item.denom, 0, useAtlas);
+        const initialScale = Number.isFinite(item.fromScale) ? item.fromScale : 1;
         return (
           <div
             key={item.id}
@@ -221,7 +225,7 @@ export function ChipFlightLayer({ flights, onLand }: ChipFlightLayerProps) {
               minWidth: `${FLIGHT_CHIP_PX}px`,
               minHeight: `${FLIGHT_CHIP_PX}px`,
               opacity: 0,
-              transform: `translate3d(${item.fromX - FLIGHT_CHIP_PX / 2}px, ${item.fromY - FLIGHT_CHIP_PX / 2}px, 0)`,
+              transform: `translate3d(${item.fromX - FLIGHT_CHIP_PX / 2}px, ${item.fromY - FLIGHT_CHIP_PX / 2}px, 0) scale(${initialScale})`,
               ...(sprite
                 ? {
                     backgroundImage: `url(${CHIPS_ATLAS_URL})`,

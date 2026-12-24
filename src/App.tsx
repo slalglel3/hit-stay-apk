@@ -77,10 +77,6 @@ export function App() {
         .sort((a, b) => a.seatIndex - b.seatIndex)
     : [];
 
-  // Adaptive rim split: 2-up (3p), 2-up + 1-bottom (4p), 2-up + 2-bottom (5p)
-  const topOpponents = opponents.slice(0, 2);
-  const bottomOpponents = opponents.slice(2);
-
   const isHumanTurn = Boolean(
     state && human && state.activeTurnPlayerId === human.id,
   );
@@ -144,39 +140,27 @@ export function App() {
     return null;
   };
 
-  // Single tap anywhere skips active chip-flight / victory sequence without triggering underlying buttons
+  // ONLY intercept taps during payout/celebrating showdown stages when no modal/drawer is open
   const handleSkipCapture = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (vfx.isSequencing) {
-      e.stopPropagation();
-      e.preventDefault();
-      vfx.skipActiveSequence();
-    }
+    if (!vfx.isSkippable || activeModal !== null || counterOpen) return;
+    e.stopPropagation();
+    e.preventDefault();
+    vfx.skipActiveSequence();
   };
 
   const displayPot = state ? (vfx.displayPot ?? state.pot) : 0;
   const humanWinGlow = Boolean(human && vfx.winnerGlowIds.includes(human.id));
   const calmWinBeam = Boolean(vfx.calmWinnerIds.length > 0 && !humanWinGlow);
 
-  const renderOpponent = (opp: (typeof opponents)[number], compact: boolean) => (
-    <OpponentSeat
-      key={opp.id}
-      player={opp}
-      isDealer={state ? state.firstPlayerId === opp.id : false}
-      isTurn={state ? state.activeTurnPlayerId === opp.id : false}
-      revealAll={revealAllOnTable}
-      compact={compact}
-      toastText={showToastForOpponent(opp.id)}
-      displayChips={vfx.displayChipsById?.[opp.id]}
-      deltaChipBadge={vfx.deltaBadges[opp.id] ?? null}
-      isRoundWinner={vfx.winnerGlowIds.includes(opp.id)}
-      isCalmWinner={vfx.calmWinnerIds.includes(opp.id)}
-      isBonusWinner={vfx.bonusWinnerIds.includes(opp.id)}
-    />
-  );
-
   return (
     <div
-      style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', position: 'relative' }}
+      style={{
+        width: '100%',
+        height: '100%',
+        display: 'flex',
+        flexDirection: 'column',
+        position: 'relative',
+      }}
       onPointerDownCapture={handleSkipCapture}
     >
       {screen === 'home' || !state || !human ? (
@@ -265,25 +249,27 @@ export function App() {
 
           {/* Main Portrait Table */}
           <main className="game-table">
-            {/* Oval Casino Table Wrapping Opponents & Central Hub */}
+            {/* 3/4 High-Angle Emerald Casino Table with Symmetric Arc Opponents & Felt Hero */}
             <CasinoTable
-              opponentCount={opponents.length}
+              opponents={opponents}
               isHumanWinGlow={humanWinGlow}
               isCalmWinBeam={calmWinBeam}
-              topSeats={
-                <div className="opponents-grid count-2">
-                  {topOpponents.map((opp) => renderOpponent(opp, opponents.length >= 4))}
-                </div>
-              }
-              bottomSeats={
-                bottomOpponents.length > 0 ? (
-                  <div
-                    className={`opponents-grid ${bottomOpponents.length === 1 ? 'count-1' : 'count-2'}`}
-                  >
-                    {bottomOpponents.map((opp) => renderOpponent(opp, opponents.length >= 4))}
-                  </div>
-                ) : undefined
-              }
+              renderSeat={(opp, { compact, toastDir }) => (
+                <OpponentSeat
+                  player={opp}
+                  isDealer={state.firstPlayerId === opp.id}
+                  isTurn={state.activeTurnPlayerId === opp.id}
+                  revealAll={revealAllOnTable}
+                  compact={compact}
+                  toastDir={toastDir}
+                  toastText={showToastForOpponent(opp.id)}
+                  displayChips={vfx.displayChipsById?.[opp.id]}
+                  deltaChipBadge={vfx.deltaBadges[opp.id] ?? null}
+                  isRoundWinner={vfx.winnerGlowIds.includes(opp.id)}
+                  isCalmWinner={vfx.calmWinnerIds.includes(opp.id)}
+                  isBonusWinner={vfx.bonusWinnerIds.includes(opp.id)}
+                />
+              )}
               centerHub={
                 <CenterHub
                   limit={state.limit}
@@ -299,7 +285,7 @@ export function App() {
               }
             />
 
-            {/* Player Hand */}
+            {/* Player Fan Hand */}
             <PlayerHand
               player={human}
               limit={state.limit}
@@ -315,7 +301,7 @@ export function App() {
               isBonusWinner={vfx.bonusWinnerIds.includes(human.id)}
             />
 
-            {/* Thumb-zone Action Bar */}
+            {/* Bevel Metal/Gold Thumb-Zone Console */}
             <ActionBar
               phase={state.phase}
               isHumanTurn={isHumanTurn}
@@ -337,6 +323,13 @@ export function App() {
               onOpenShowdown={() => setShowdownVisible(true)}
             />
           </main>
+
+          {/* Subtle Skip Hint Pill during Stage 1/2 Showdown (only when no modal/drawer open) */}
+          {vfx.isSkippable && activeModal === null && !counterOpen && (
+            <div className="skip-hint-pill" aria-hidden="true">
+              탭하면 결과 바로 보기
+            </div>
+          )}
 
           {/* Card Counter Drawer (hidden by default) */}
           <CounterDrawer

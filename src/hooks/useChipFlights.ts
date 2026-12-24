@@ -3,6 +3,7 @@ import { type ChipDenom, buildFlightChipDenoms } from '../utils/chipDenom';
 import { soundSynth, triggerHaptic } from '../audio/soundSynth';
 
 export type VfxAnchorId = 'pot' | string;
+export type SequencePhase = 'idle' | 'flying_ambient' | 'flying_payout' | 'celebrating';
 
 export interface ChipFlightItem {
   id: string;
@@ -13,6 +14,8 @@ export interface ChipFlightItem {
   ctrlY: number;
   toX: number;
   toY: number;
+  fromScale: number;
+  toScale: number;
   delayMs: number;
   durationMs: number;
   spinDeg: number;
@@ -30,6 +33,7 @@ export interface RoundVfxBanner {
 
 export interface VfxDispatchEvent {
   kind: 'ante' | 'bet' | 'payout';
+  isMatchEnd?: boolean;
   transfers: { from: VfxAnchorId; to: VfxAnchorId; amount: number; isBonus?: boolean }[];
   banner?: RoundVfxBanner;
   prevChipsById: Record<string, number>;
@@ -52,6 +56,8 @@ export interface ChipFlightsApi {
   displayPot: number | null;
   potBounceSeq: number;
   dieRollSeq: number;
+  sequencePhase: SequencePhase;
+  isSkippable: boolean;
   isSequencing: boolean;
   emitEvent: (event: VfxDispatchEvent) => void;
   triggerDieRoll: () => void;
@@ -66,9 +72,15 @@ interface FlightMeta {
   stepIndex: number;
 }
 
+interface AnchorPoint {
+  x: number;
+  y: number;
+  scale: number;
+}
+
 const MAX_CONCURRENT_CHIPS = 8;
-const TAIL_MS = 150;
-const BANNER_LINGER_MS = 950;
+const STAGE1_TAIL_MS = 120;
+const BANNER_LINGER_MS = 350;
 
 function getRootElement(): HTMLElement | null {
   if (typeof document === 'undefined') return null;
@@ -82,10 +94,17 @@ function escapeAttrValue(value: string): string {
   return value.replace(/["\\]/g, '\\$&');
 }
 
-function measureAnchor(
-  id: VfxAnchorId,
-  rootRect: DOMRect,
-): { x: number; y: number } | null {
+function readDepthScale(el: HTMLElement): number {
+  const raw =
+    el.getAttribute('data-depth-scale') ??
+    el.closest('[data-depth-scale]')?.getAttribute('data-depth-scale');
+  if (!raw) return 1.0;
+  const parsed = Number.parseFloat(raw);
+  if (!Number.isFinite(parsed)) return 1.0;
+  return Math.max(0.5, Math.min(1.5, parsed));
+}
+
+function measureAnchor(id: VfxAnchorId, rootRect: DOMRect): AnchorPoint | null {
   if (typeof document === 'undefined') return null;
   const selector =
     id === 'pot' ? '[data-pot-anchor="true"]' : `[data-seat-id="${escapeAttrValue(id)}"]`;
@@ -96,6 +115,7 @@ function measureAnchor(
   return {
     x: rect.left + rect.width / 2 - rootRect.left,
     y: rect.top + rect.height / 2 - rootRect.top,
+    scale: id === 'pot' ? 1.0 : readDepthScale(el),
   };
 }
 
@@ -110,7 +130,6 @@ function computeControlPoint(
   const dx = to.x - from.x;
   const dy = to.y - from.y;
   const dist = Math.hypot(dx, dy) || 1;
-  // Perpendicular normal biased upward for natural tossed arc
   const nx = -dy / dist;
   const ny = dx / dist;
   const upwardSign = ny <= 0 ? 1 : -1;
@@ -170,6 +189,20 @@ function buildDeltaBadges(banner: RoundVfxBanner | undefined): Record<string, nu
   return badges;
 }
 
+function getCelebrateDurationMs(
+  banner: RoundVfxBanner,
+  isMatchEnd: boolean,
+  fast: boolean,
+): number {
+  if (banner.kind === 'champion') {
+    return fast ? 1050 : 1800;
+  }
+  if (banner.kind === 'ai_win' && isMatchEnd) {
+    return fast ? 700 : 1100;
+  }
+  return fast ? 650 : 1050;
+}
+
 export function useChipFlights(
   aiSpeed: 'normal' | 'fast',
   hapticsEnabled: boolean,
@@ -186,19 +219,26 @@ export function useChipFlights(
   const [displayPot, setDisplayPot] = useState<number | null>(null);
   const [potBounceSeq, setPotBounceSeq] = useState<number>(0);
   const [dieRollSeq, setDieRollSeq] = useState<number>(0);
-  const [isSequencing, setIsSequencing] = useState<boolean>(false);
+  const [sequencePhase, setSequencePhase] = useState<SequencePhase>('idle');
+
+  const isSkippable = sequencePhase === 'flying_payout' || sequencePhase === 'celebrating';
+  const isSequencing = sequencePhase !== 'idle';
 
   const aiSpeedRef = useRef(aiSpeed);
   const hapticsRef = useRef(hapticsEnabled);
   const soundRef = useRef(soundEnabled);
+  const sequencePhaseRef = useRef<SequencePhase>(sequencePhase);
   aiSpeedRef.current = aiSpeed;
   hapticsRef.current = hapticsEnabled;
   soundRef.current = soundEnabled;
+  sequencePhaseRef.current = sequencePhase;
 
   const timersRef = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
   const landedIdsRef = useRef<Set<string>>(new Set());
   const flightMetaRef = useRef<Map<string, FlightMeta>>(new Map());
   const pendingOnCompleteRef = useRef<(() => void) | null>(null);
+  const pendingBannerRef = useRef<RoundVfxBanner | null>(null);
+  const activeBannerKindRef = useRef<RoundVfxBanner['kind'] | null>(null);
   const rollupChipsRef = useRef<Record<string, number> | null>(null);
   const rollupPotRef = useRef<number | null>(null);
   const seqCounterRef = useRef<number>(0);
@@ -223,6 +263,19 @@ export function useChipFlights(
     rollupPotRef.current = null;
     setDisplayChipsById(null);
     setDisplayPot(null);
+  }, []);
+
+  const clearVisualHighlights = useCallback(() => {
+    setBanner(null);
+    setWinnerGlowIds([]);
+    setCalmWinnerIds([]);
+    setBonusWinnerIds([]);
+    setDeltaBadges({});
+  }, []);
+
+  const setPhaseSafe = useCallback((next: SequencePhase) => {
+    sequencePhaseRef.current = next;
+    setSequencePhase(next);
   }, []);
 
   const handleLandingInternal = useCallback((item: ChipFlightItem, runId: number) => {
@@ -278,29 +331,40 @@ export function useChipFlights(
       clearTimers();
       landedIdsRef.current.clear();
       flightMetaRef.current.clear();
+      activeBannerKindRef.current = null;
       setActiveFlights([]);
       resetRollupOverrides();
-      setIsSequencing(false);
+      setPhaseSafe('idle');
 
       if (clearVisuals) {
-        setBanner(null);
-        setWinnerGlowIds([]);
-        setCalmWinnerIds([]);
-        setBonusWinnerIds([]);
-        setDeltaBadges({});
+        clearVisualHighlights();
       }
 
       const cb = pendingOnCompleteRef.current;
       pendingOnCompleteRef.current = null;
+      pendingBannerRef.current = null;
       if (invokeCallback && cb) {
         cb();
       }
     },
-    [clearTimers, resetRollupOverrides],
+    [clearTimers, clearVisualHighlights, resetRollupOverrides, setPhaseSafe],
   );
 
   const skipActiveSequence = useCallback(() => {
-    finalizeActiveSequence(true, false);
+    const phase = sequencePhaseRef.current;
+    // CRITICAL (Bug 1 fix): never swallow taps or skip ambient ante/bet flights.
+    if (phase !== 'flying_payout' && phase !== 'celebrating') return;
+    const isChampionPending = pendingBannerRef.current?.kind === 'champion';
+    const isChampionActive = activeBannerKindRef.current === 'champion';
+    if (phase === 'flying_payout' && isChampionPending) {
+      // Ensure champion confetti & fanfare still fire if player skips straight out of Stage 1
+      setConfettiTriggerSeq((s) => s + 1);
+      soundSynth.playChampionFanfare(soundRef.current);
+    }
+    // Always clear banner before opening ShowdownOverlay so z-65 banner never covers z-50 modal.
+    setBanner(null);
+    activeBannerKindRef.current = null;
+    finalizeActiveSequence(true, !(isChampionActive || isChampionPending));
   }, [finalizeActiveSequence]);
 
   const clearAllVfx = useCallback(() => {
@@ -312,8 +376,8 @@ export function useChipFlights(
   }, []);
 
   const triggerBannerAudioAndVisuals = useCallback(
-    (nextBanner: RoundVfxBanner | undefined) => {
-      if (!nextBanner) return;
+    (nextBanner: RoundVfxBanner, isMatchEnd: boolean) => {
+      activeBannerKindRef.current = nextBanner.kind;
       setBanner(nextBanner);
       setBonusWinnerIds(nextBanner.bonusWinnerIds);
       setDeltaBadges(buildDeltaBadges(nextBanner));
@@ -337,10 +401,66 @@ export function useChipFlights(
       } else {
         setWinnerGlowIds([]);
         setCalmWinnerIds(nextBanner.winnerIds);
-        triggerHaptic([18, 24], hapticsRef.current);
+        if (isMatchEnd) {
+          soundSynth.playLose(soundRef.current);
+          triggerHaptic([30, 40], hapticsRef.current);
+        } else {
+          triggerHaptic([18, 24], hapticsRef.current);
+        }
       }
     },
     [],
+  );
+
+  const enterStage2OrFinish = useCallback(
+    (event: VfxDispatchEvent, runId: number, fast: boolean) => {
+      if (runId !== activeRunIdRef.current) return;
+      landedIdsRef.current.clear();
+      flightMetaRef.current.clear();
+      setActiveFlights([]);
+      resetRollupOverrides();
+
+      if (event.kind === 'payout' && event.banner) {
+        const isMatchEnd = Boolean(event.isMatchEnd);
+        pendingBannerRef.current = null;
+        setPhaseSafe('celebrating');
+        triggerBannerAudioAndVisuals(event.banner, isMatchEnd);
+
+        const celebrateMs = getCelebrateDurationMs(event.banner, isMatchEnd, fast);
+        const bannerKind = event.banner.kind;
+
+        scheduleTimer(() => {
+          if (runId !== activeRunIdRef.current) return;
+          // Clear banner immediately before opening ShowdownOverlay so z-65 banner never overlaps modal.
+          setBanner(null);
+          activeBannerKindRef.current = null;
+          setPhaseSafe('idle');
+          const cb = pendingOnCompleteRef.current;
+          pendingOnCompleteRef.current = null;
+          cb?.();
+
+          if (bannerKind !== 'champion') {
+            scheduleTimer(() => {
+              if (runId !== activeRunIdRef.current) return;
+              clearVisualHighlights();
+            }, BANNER_LINGER_MS);
+          }
+        }, celebrateMs);
+      } else {
+        activeBannerKindRef.current = null;
+        setPhaseSafe('idle');
+        const cb = pendingOnCompleteRef.current;
+        pendingOnCompleteRef.current = null;
+        cb?.();
+      }
+    },
+    [
+      clearVisualHighlights,
+      resetRollupOverrides,
+      scheduleTimer,
+      setPhaseSafe,
+      triggerBannerAudioAndVisuals,
+    ],
   );
 
   const emitEvent = useCallback(
@@ -361,42 +481,43 @@ export function useChipFlights(
         flightMetaRef.current.clear();
       }
 
+      clearVisualHighlights();
+      activeBannerKindRef.current = null;
+      pendingBannerRef.current = event.banner ?? null;
+
       const runId = activeRunIdRef.current + 1;
       activeRunIdRef.current = runId;
       const seq = ++seqCounterRef.current;
       const fast = aiSpeedRef.current === 'fast';
 
       const validTransfers = event.transfers.filter((t) => t.amount > 0);
-      if (event.banner) {
-        triggerBannerAudioAndVisuals(event.banner);
-      }
+      const isPayoutWithBanner = event.kind === 'payout' && Boolean(event.banner);
+
+      const handleMissingOrEmptyFlights = () => {
+        pendingOnCompleteRef.current = event.onComplete ?? null;
+        if (isPayoutWithBanner) {
+          // CRITICAL (Bug 3 fix): never skip Stage 2 celebration even if anchors are missing
+          // or reduced-motion is enabled.
+          enterStage2OrFinish(event, runId, fast);
+        } else {
+          resetRollupOverrides();
+          setActiveFlights([]);
+          setPhaseSafe('idle');
+          const cb = pendingOnCompleteRef.current;
+          pendingOnCompleteRef.current = null;
+          cb?.();
+        }
+      };
 
       if (validTransfers.length === 0) {
-        resetRollupOverrides();
-        setActiveFlights([]);
-        if (event.banner?.kind === 'champion') {
-          setIsSequencing(true);
-          pendingOnCompleteRef.current = event.onComplete ?? null;
-          scheduleTimer(() => {
-            if (runId !== activeRunIdRef.current) return;
-            const cb = pendingOnCompleteRef.current;
-            pendingOnCompleteRef.current = null;
-            setIsSequencing(false);
-            cb?.();
-          }, fast ? 260 : 420);
-        } else {
-          setIsSequencing(false);
-          event.onComplete?.();
-        }
+        handleMissingOrEmptyFlights();
         return;
       }
 
       const rootEl = getRootElement();
       const rootRect = rootEl?.getBoundingClientRect() ?? null;
       if (!rootRect) {
-        resetRollupOverrides();
-        setIsSequencing(false);
-        event.onComplete?.();
+        handleMissingOrEmptyFlights();
         return;
       }
 
@@ -486,6 +607,8 @@ export function useChipFlights(
             ctrlY: ctrl.y,
             toX: toPt.x,
             toY: toPt.y,
+            fromScale: fromPt.scale,
+            toScale: toPt.scale,
             delayMs,
             durationMs: baseDuration,
             spinDeg,
@@ -505,19 +628,17 @@ export function useChipFlights(
       });
 
       if (flights.length === 0) {
-        resetRollupOverrides();
-        setIsSequencing(false);
-        event.onComplete?.();
+        handleMissingOrEmptyFlights();
         return;
       }
 
-      // Initialize exact roll-up counters to pre-event snapshot
+      // Stage 1: flights + exact roll-up counter (banner/confetti wait for Stage 2!)
       rollupChipsRef.current = { ...event.prevChipsById };
       rollupPotRef.current = event.prevPot;
       setDisplayChipsById({ ...event.prevChipsById });
       setDisplayPot(event.prevPot);
       setActiveFlights(flights);
-      setIsSequencing(true);
+      setPhaseSafe(event.kind === 'payout' ? 'flying_payout' : 'flying_ambient');
       pendingOnCompleteRef.current = event.onComplete ?? null;
 
       // Deterministic backup landing timers (guarded by landedIdsRef so each fires once)
@@ -527,37 +648,19 @@ export function useChipFlights(
         }, item.delayMs + item.durationMs + 45);
       });
 
-      // Sequence completion + tail breath before opening ShowdownOverlay
+      // Stage 1 completion -> Stage 2 celebration (for payout) or idle finish
       scheduleTimer(() => {
-        if (runId !== activeRunIdRef.current) return;
-        landedIdsRef.current.clear();
-        flightMetaRef.current.clear();
-        setActiveFlights([]);
-        resetRollupOverrides();
-        setIsSequencing(false);
-        const cb = pendingOnCompleteRef.current;
-        pendingOnCompleteRef.current = null;
-        cb?.();
-      }, maxEndMs + TAIL_MS);
-
-      // Clean up round banner/glows gently after showdown enters
-      if (event.banner && event.banner.kind !== 'champion') {
-        scheduleTimer(() => {
-          if (runId !== activeRunIdRef.current) return;
-          setBanner(null);
-          setWinnerGlowIds([]);
-          setCalmWinnerIds([]);
-          setBonusWinnerIds([]);
-          setDeltaBadges({});
-        }, maxEndMs + TAIL_MS + BANNER_LINGER_MS);
-      }
+        enterStage2OrFinish(event, runId, fast);
+      }, maxEndMs + STAGE1_TAIL_MS);
     },
     [
       clearTimers,
+      clearVisualHighlights,
+      enterStage2OrFinish,
       handleLandingInternal,
       resetRollupOverrides,
       scheduleTimer,
-      triggerBannerAudioAndVisuals,
+      setPhaseSafe,
     ],
   );
 
@@ -582,6 +685,8 @@ export function useChipFlights(
     displayPot,
     potBounceSeq,
     dieRollSeq,
+    sequencePhase,
+    isSkippable,
     isSequencing,
     emitEvent,
     triggerDieRoll,

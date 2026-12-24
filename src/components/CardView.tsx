@@ -1,6 +1,7 @@
+import type { CSSProperties } from 'react';
 import type { Card } from '../game/types';
 
-export type CardSize = 'sm' | 'md' | 'lg';
+export type CardSize = 'xs' | 'sm' | 'md' | 'lg';
 
 interface CardViewProps {
   card?: Card;
@@ -11,16 +12,18 @@ interface CardViewProps {
   dimmed?: boolean;
   showRevealRibbon?: boolean;
   showHitMarker?: boolean;
+  fanStyle?: CSSProperties;
   onClick?: () => void;
 }
 
 const SIZE_MAP: Record<
   CardSize,
-  { width: number; height: number; fontSize: number; cornerSize: number }
+  { width: number; height: number; fontSize: number; cornerSize: number; qSize: number }
 > = {
-  sm: { width: 30, height: 42, fontSize: 14, cornerSize: 8 },
-  md: { width: 46, height: 64, fontSize: 21, cornerSize: 9 },
-  lg: { width: 64, height: 88, fontSize: 29, cornerSize: 11 },
+  xs: { width: 26, height: 36, fontSize: 12, cornerSize: 7, qSize: 13 },
+  sm: { width: 30, height: 42, fontSize: 14, cornerSize: 8, qSize: 15 },
+  md: { width: 46, height: 64, fontSize: 21, cornerSize: 9, qSize: 21 },
+  lg: { width: 62, height: 86, fontSize: 29, cornerSize: 11, qSize: 27 },
 };
 
 export function CardView({
@@ -32,16 +35,19 @@ export function CardView({
   dimmed = false,
   showRevealRibbon = true,
   showHitMarker = false,
+  fanStyle,
   onClick,
 }: CardViewProps) {
   const dims = SIZE_MAP[size];
   const isBack = faceDown || !card;
+  const isTiny = size === 'xs' || size === 'sm';
 
-  const boxStyle = {
+  const boxStyle: CSSProperties = {
     width: `${dims.width}px`,
     height: `${dims.height}px`,
     minWidth: `${dims.width}px`,
     minHeight: `${dims.height}px`,
+    ...fanStyle,
   };
 
   if (isBack) {
@@ -52,46 +58,53 @@ export function CardView({
         aria-label="비공개 카드"
       >
         <svg
-          width={dims.width - 6}
-          height={dims.height - 6}
+          width={dims.width - 4}
+          height={dims.height - 4}
           viewBox="0 0 40 56"
           aria-hidden="true"
-          style={{ display: 'block', flexShrink: 0 }}
+          style={{
+            position: 'absolute',
+            inset: '2px',
+            display: 'block',
+            flexShrink: 0,
+            pointerEvents: 'none',
+          }}
         >
           <rect
-            x="2"
-            y="2"
-            width="36"
-            height="52"
+            x="1.5"
+            y="1.5"
+            width="37"
+            height="53"
             rx="4"
             fill="none"
-            stroke="rgba(212,175,55,0.42)"
+            stroke="rgba(212,175,55,0.44)"
             strokeWidth="1.2"
           />
           <rect
-            x="6"
-            y="6"
-            width="28"
-            height="44"
+            x="5"
+            y="5"
+            width="30"
+            height="46"
             rx="2.5"
             fill="none"
-            stroke="rgba(212,175,55,0.22)"
-            strokeWidth="0.9"
+            stroke="rgba(212,175,55,0.2)"
+            strokeWidth="0.8"
             strokeDasharray="2 2"
           />
           <polygon
-            points="20,14 30,28 20,42 10,28"
-            fill="rgba(212,175,55,0.12)"
-            stroke="rgba(212,175,55,0.5)"
-            strokeWidth="1.1"
+            points="20,10 32,28 20,46 8,28"
+            fill="rgba(212,175,55,0.1)"
+            stroke="rgba(212,175,55,0.42)"
+            strokeWidth="1"
           />
-          <polygon
-            points="20,21 25,28 20,35 15,28"
-            fill="rgba(212,175,55,0.34)"
-          />
-          <circle cx="20" cy="10" r="1.4" fill="rgba(212,175,55,0.5)" />
-          <circle cx="20" cy="46" r="1.4" fill="rgba(212,175,55,0.5)" />
         </svg>
+        <span
+          className="card-back-question"
+          style={{ fontSize: `${dims.qSize}px` }}
+          aria-hidden="true"
+        >
+          ?
+        </span>
       </div>
     );
   }
@@ -105,7 +118,7 @@ export function CardView({
       : 'face-front';
 
   const label = isMinus ? '-1' : String(card.value);
-  const revealedBorder = showRevealRibbon && card.revealed && size !== 'sm';
+  const revealedBorder = showRevealRibbon && card.revealed && !isTiny;
   const showTopRibbon = showRevealRibbon && card.revealed;
 
   const content = (
@@ -113,20 +126,20 @@ export function CardView({
       {showTopRibbon && (
         <span
           className="card-reveal-ribbon"
-          style={{ fontSize: size === 'sm' ? '7px' : '8px' }}
+          style={{ fontSize: isTiny ? '7px' : '8px' }}
         >
-          {size === 'sm' ? '공' : '공개'}
+          {isTiny ? '공' : '공개'}
         </span>
       )}
 
-      {size !== 'sm' && (
+      {!isTiny && (
         <span
           className="card-corner-tl tnum"
           style={{
             top: showTopRibbon ? (size === 'lg' ? '15px' : '13px') : '4px',
             left: '5px',
             fontSize: `${dims.cornerSize}px`,
-            color: isMinus ? '#FF9A9A' : isHigh ? '#8B6914' : '#3A4150',
+            color: isMinus ? '#FF9A9A' : isHigh ? '#8B6914' : '#323A48',
           }}
         >
           {label}
@@ -137,21 +150,26 @@ export function CardView({
         className="card-value-center tnum"
         style={{
           fontSize: `${dims.fontSize}px`,
-          marginTop: showTopRibbon ? (size === 'sm' ? '6px' : '8px') : '0px',
+          marginTop: showTopRibbon ? (isTiny ? '5px' : '8px') : '0px',
         }}
       >
         {label}
       </span>
 
-      {isMinus && size === 'lg' && (
-        <span className="card-minus-tag">역전</span>
+      {isMinus && !isTiny && (
+        <span
+          className="card-minus-tag"
+          style={{ fontSize: size === 'lg' ? '8px' : '7px' }}
+        >
+          역전
+        </span>
       )}
 
-      {isMinus && size === 'sm' && (
+      {isMinus && isTiny && (
         <span
           style={{
             position: 'absolute',
-            bottom: '1px',
+            bottom: '2px',
             width: '10px',
             height: '2px',
             borderRadius: '2px',
@@ -160,10 +178,10 @@ export function CardView({
         />
       )}
 
-      {showHitMarker && card.source === 'hit' && size !== 'sm' && (
+      {showHitMarker && card.source === 'hit' && !isTiny && (
         <span
           className="card-hit-dot"
-          style={{ color: isMinus ? '#FFA3A3' : '#267893' }}
+          style={{ color: isMinus ? '#FFA3A3' : '#1E6E88' }}
         >
           HIT
         </span>

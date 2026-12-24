@@ -1,28 +1,32 @@
 import { useState, type ReactNode } from 'react';
 import { CASINO_TABLE_URL } from '../assets/atlas';
+import type { PlayerState } from '../game/types';
+import { getSeatLayout, type ToastDir } from '../utils/tableLayout';
 
 interface CasinoTableProps {
-  topSeats: ReactNode;
-  bottomSeats?: ReactNode;
+  opponents: PlayerState[];
+  renderSeat: (
+    player: PlayerState,
+    options: { compact: boolean; toastDir: ToastDir },
+  ) => ReactNode;
   centerHub: ReactNode;
   isHumanWinGlow?: boolean;
   isCalmWinBeam?: boolean;
-  opponentCount: number;
 }
 
 export function CasinoTable({
-  topSeats,
-  bottomSeats,
+  opponents,
+  renderSeat,
   centerHub,
   isHumanWinGlow = false,
   isCalmWinBeam = false,
-  opponentCount,
 }: CasinoTableProps) {
   const [imgError, setImgError] = useState(false);
+  const layoutList = getSeatLayout(opponents.length);
 
   const classes = [
     'casino-table-stage',
-    `opp-count-${Math.min(4, Math.max(2, opponentCount))}`,
+    `opp-count-${Math.min(4, Math.max(2, opponents.length))}`,
     isHumanWinGlow ? 'is-win-glow' : '',
     isCalmWinBeam ? 'is-calm-beam' : '',
   ]
@@ -31,13 +35,15 @@ export function CasinoTable({
 
   return (
     <section className={classes} aria-label="카지노 테이블">
-      {/* CSS Oval Felt & Brushed Gold Bezel Fallback + Base Layer */}
+      {/* Emerald Felt / Walnut Rim Oval Base + Clean WebP Layer */}
       <div className="casino-table-oval" aria-hidden="true">
-        <div className="casino-table-rail" />
-        <div className="casino-table-felt" />
-        <div className="casino-table-inlay" />
-        <div className="casino-table-spotlight" />
-        {!imgError && (
+        {imgError ? (
+          <>
+            <div className="casino-table-rail" />
+            <div className="casino-table-felt" />
+            <div className="casino-table-inlay" />
+          </>
+        ) : (
           <img
             src={CASINO_TABLE_URL}
             alt=""
@@ -46,14 +52,41 @@ export function CasinoTable({
             onError={() => setImgError(true)}
           />
         )}
+        <div className="casino-table-spotlight" />
         <div className="casino-table-glow-ring" />
       </div>
 
-      {/* Foreground Table Slots */}
-      <div className="casino-table-slots">
-        <div className="casino-rim-top">{topSeats}</div>
-        <div className="casino-center-slot">{centerHub}</div>
-        {bottomSeats && <div className="casino-rim-bottom">{bottomSeats}</div>}
+      {/* Central Felt Hero Assembly (Die Tray + Mini Deck + POT Cluster) */}
+      <div className="casino-hero-layer">{centerHub}</div>
+
+      {/* 3/4 High-Angle Symmetric Arc Opponent Seats */}
+      <div className="casino-seats-arc">
+        {opponents.map((opp, idx) => {
+          const spec = layoutList[idx] ?? {
+            left: '50%',
+            top: '18%',
+            scale: 0.9,
+            compact: true,
+            toastDir: 'down' as ToastDir,
+          };
+          return (
+            <div
+              key={opp.id}
+              className="casino-seat-anchor"
+              data-depth-scale={spec.scale}
+              style={{
+                left: spec.left,
+                top: spec.top,
+                transform: `translate(-50%, -50%) scale(${spec.scale})`,
+              }}
+            >
+              {renderSeat(opp, {
+                compact: spec.compact,
+                toastDir: spec.toastDir,
+              })}
+            </div>
+          );
+        })}
       </div>
     </section>
   );

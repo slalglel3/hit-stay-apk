@@ -15,7 +15,8 @@ export interface SpriteAtlasMeta {
 
 export const CHIPS_ATLAS_URL = './assets/chips_atlas.webp';
 export const DIE_ATLAS_URL = './assets/die_d8_atlas.webp';
-export const CASINO_TABLE_URL = './assets/casino_table.webp';
+export const CASINO_TABLE_URL = './assets/casino_table_emerald.webp';
+export const DIE_TRAY_URL = './assets/die_tray_gold.webp';
 export const TROPHY_GOLD_URL = './assets/trophy_gold.webp';
 
 const FALLBACK_CHIP_FRAME: AtlasFrame = { x: 0, y: 0, w: 128, h: 128 };

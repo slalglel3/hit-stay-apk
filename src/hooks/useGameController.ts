@@ -17,6 +17,7 @@ import {
   saveSettings,
   saveStats,
 } from '../storage/persistence';
+import { type RoundVfxBanner, useChipFlights } from './useChipFlights';
 
 export type ActiveModal = 'rules' | 'log' | 'stats' | 'settings' | 'exit_confirm' | null;
 export type AppScreen = 'home' | 'game';
@@ -47,6 +48,79 @@ function getAiDelayMs(phase: GameState['phase'], aiSpeed: AppSettings['aiSpeed']
   return 650 + Math.floor(Math.random() * 301); // 650..950ms
 }
 
+function buildChipsById(state: GameState): Record<string, number> {
+  const map: Record<string, number> = {};
+  for (const p of state.players) {
+    map[p.id] = p.chips;
+  }
+  return map;
+}
+
+function buildRoundPayoutBanner(nextState: GameState): RoundVfxBanner | undefined {
+  const sd = nextState.lastShowdown;
+  if (!sd) return undefined;
+
+  const human = nextState.players.find((p) => p.isHuman);
+  const winnerIds = sd.winners.map((w) => w.playerId);
+  const bonusWinnerIds = sd.winners.filter((w) => w.remainderBonus > 0).map((w) => w.playerId);
+  const humanWinner = human ? sd.winners.find((w) => w.playerId === human.id) : undefined;
+  const humanLog = nextState.logs[nextState.logs.length - 1];
+  const humanNetDelta =
+    humanLog && humanLog.roundNumber === nextState.roundNumber
+      ? humanLog.humanDelta
+      : human
+        ? human.chips - nextState.roundStartHumanChips
+        : 0;
+
+  const deltas: Record<string, number> = {};
+  for (const w of sd.winners) {
+    deltas[w.playerId] = w.payout;
+  }
+  if (human && !humanWinner && humanNetDelta < 0) {
+    deltas[human.id] = humanNetDelta;
+  }
+
+  if (sd.reason === 'all_bust') {
+    return {
+      kind: 'all_bust',
+      title: 'ALL BUST',
+      subtitle: '전원 버스트 · 균등 분배',
+      winnerIds,
+      deltas,
+      bonusWinnerIds,
+    };
+  }
+  if (sd.reason === 'tie_split') {
+    return {
+      kind: 'split',
+      title: 'SPLIT POT',
+      subtitle: '동점 · 균등 분배',
+      winnerIds,
+      deltas,
+      bonusWinnerIds,
+    };
+  }
+  if (humanWinner) {
+    return {
+      kind: 'human_win',
+      title: 'ROUND WIN',
+      subtitle: `+${humanWinner.payout} 칩 획득`,
+      winnerIds,
+      deltas,
+      bonusWinnerIds,
+    };
+  }
+  const winnerNames = sd.winners.map((w) => w.name).join(', ') || 'AI';
+  return {
+    kind: 'ai_win',
+    title: `${winnerNames} 승리`,
+    subtitle: humanNetDelta < 0 ? `내 칩 ${humanNetDelta}` : undefined,
+    winnerIds,
+    deltas,
+    bonusWinnerIds,
+  };
+}
+
 function playFeedbackForAction(
   prevState: GameState,
   nextState: GameState,
@@ -54,9 +128,10 @@ function playFeedbackForAction(
   hapticsEnabled: boolean,
 ): void {
   if (prevState === nextState) return;
-  const actingPlayer = 'playerId' in action
-    ? nextState.players.find((p) => p.id === action.playerId)
-    : undefined;
+  const actingPlayer =
+    'playerId' in action
+      ? nextState.players.find((p) => p.id === action.playerId)
+      : undefined;
   const isHuman = Boolean(actingPlayer?.isHuman);
 
   switch (action.type) {
@@ -69,11 +144,9 @@ function playFeedbackForAction(
       if (isHuman) triggerHaptic(8, hapticsEnabled);
       break;
     case 'BET_CALL':
-      soundSynth.playChipClick();
       if (isHuman) triggerHaptic(12, hapticsEnabled);
       break;
     case 'BET_RAISE':
-      soundSynth.playChipClick();
       if (isHuman) triggerHaptic([12, 24, 18], hapticsEnabled);
       break;
     case 'BET_FOLD':
@@ -135,17 +208,20 @@ export function useGameController() {
   const [showdownVisible, setShowdownVisible] = useState<boolean>(false);
   const [exitToast, setExitToast] = useState<string | null>(null);
 
+  const vfx = useChipFlights(settings.aiSpeed, settings.hapticsEnabled, settings.soundEnabled);
+
   const settingsRef = useRef<AppSettings>(settings);
   const statsRef = useRef<PlayerStats>(stats);
   const screenRef = useRef<AppScreen>(screen);
   const activeModalRef = useRef<ActiveModal>(activeModal);
   const counterOpenRef = useRef<boolean>(counterOpen);
   const stateRef = useRef<GameState | null>(state);
+  const vfxRef = useRef(vfx);
   const matchIdRef = useRef<string>(createMatchKey('match'));
   const recordedRoundsRef = useRef<Set<string>>(new Set());
   const recordedMatchesRef = useRef<Set<string>>(new Set());
-  const autoShownRoundKeyRef = useRef<string | null>(null);
   const exitToastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const deferredVfxTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   settingsRef.current = settings;
   statsRef.current = stats;
@@ -153,6 +229,7 @@ export function useGameController() {
   activeModalRef.current = activeModal;
   counterOpenRef.current = counterOpen;
   stateRef.current = state;
+  vfxRef.current = vfx;
 
   useEffect(() => {
     setSoundEnabled(settings.soundEnabled);
@@ -164,8 +241,150 @@ export function useGameController() {
         clearTimeout(exitToastTimerRef.current);
         exitToastTimerRef.current = null;
       }
+      if (deferredVfxTimerRef.current) {
+        clearTimeout(deferredVfxTimerRef.current);
+        deferredVfxTimerRef.current = null;
+      }
     };
   }, []);
+
+  const clearDeferredVfxTimer = useCallback(() => {
+    if (deferredVfxTimerRef.current) {
+      clearTimeout(deferredVfxTimerRef.current);
+      deferredVfxTimerRef.current = null;
+    }
+  }, []);
+
+  const scheduleAnteVfx = useCallback(
+    (nextState: GameState) => {
+      clearDeferredVfxTimer();
+      const transfers = nextState.players
+        .filter((p) => !p.eliminated && p.committedThisRound > 0)
+        .map((p) => ({ from: p.id, to: 'pot' as const, amount: p.committedThisRound }));
+      const nextChipsById = buildChipsById(nextState);
+      const prevChipsById: Record<string, number> = {};
+      for (const p of nextState.players) {
+        prevChipsById[p.id] = p.chips + (p.eliminated ? 0 : p.committedThisRound);
+      }
+
+      deferredVfxTimerRef.current = setTimeout(() => {
+        deferredVfxTimerRef.current = null;
+        if (screenRef.current !== 'game') return;
+        vfxRef.current.triggerDieRoll();
+        if (transfers.length > 0) {
+          vfxRef.current.emitEvent({
+            kind: 'ante',
+            transfers,
+            prevChipsById,
+            prevPot: 0,
+            nextChipsById,
+            nextPot: nextState.pot,
+          });
+        }
+      }, 40);
+    },
+    [clearDeferredVfxTimer],
+  );
+
+  const emitVfxForTransition = useCallback(
+    (prev: GameState, next: GameState, action: GameAction) => {
+      if (prev === next) return;
+
+      // Transition into SHOWDOWN: fly pot to winners, then open ShowdownOverlay.
+      if (next.phase === 'SHOWDOWN' && prev.phase !== 'SHOWDOWN') {
+        const sd = next.lastShowdown;
+        const payoutById: Record<string, number> = {};
+        if (sd) {
+          for (const w of sd.winners) {
+            payoutById[w.playerId] = (payoutById[w.playerId] ?? 0) + w.payout;
+          }
+        }
+        const nextChipsById = buildChipsById(next);
+        const prevChipsById: Record<string, number> = {};
+        for (const p of next.players) {
+          prevChipsById[p.id] = Math.max(0, p.chips - (payoutById[p.id] ?? 0));
+        }
+        const transfers = (sd?.winners ?? [])
+          .filter((w) => w.payout > 0)
+          .map((w) => ({
+            from: 'pot' as const,
+            to: w.playerId,
+            amount: w.payout,
+            isBonus: w.remainderBonus > 0 ? true : undefined,
+          }));
+        const banner = buildRoundPayoutBanner(next);
+        vfxRef.current.emitEvent({
+          kind: 'payout',
+          transfers,
+          banner,
+          prevChipsById,
+          prevPot: sd?.potDistributed ?? prev.pot,
+          nextChipsById,
+          nextPot: next.pot,
+          onComplete: () => setShowdownVisible(true),
+        });
+        return;
+      }
+
+      // Transition into MATCH_END: champion confetti + fanfare or calm end reveal.
+      if (next.phase === 'MATCH_END' && prev.phase !== 'MATCH_END') {
+        const humanWon = computeDidHumanWinMatch(next);
+        const human = next.players.find((p) => p.isHuman);
+        const chipsMap = buildChipsById(next);
+        if (humanWon && human) {
+          vfxRef.current.emitEvent({
+            kind: 'payout',
+            transfers: [],
+            banner: {
+              kind: 'champion',
+              title: 'CHAMPION!',
+              subtitle: `최종 보유 ${human.chips} 칩`,
+              winnerIds: [human.id],
+              deltas: {},
+              bonusWinnerIds: [],
+            },
+            prevChipsById: chipsMap,
+            prevPot: 0,
+            nextChipsById: chipsMap,
+            nextPot: 0,
+            onComplete: () => setShowdownVisible(true),
+          });
+        } else {
+          soundSynth.playLose(settingsRef.current.soundEnabled);
+          triggerHaptic([30, 40], settingsRef.current.hapticsEnabled);
+          setShowdownVisible(true);
+        }
+        return;
+      }
+
+      // New round started via NEXT_ROUND.
+      if (action.type === 'NEXT_ROUND') {
+        setShowdownVisible(false);
+        scheduleAnteVfx(next);
+        return;
+      }
+
+      // Betting chip flights (CALL / RAISE).
+      if (action.type === 'BET_CALL' || action.type === 'BET_RAISE') {
+        const prevPlayer = prev.players.find((p) => p.id === action.playerId);
+        const nextPlayer = next.players.find((p) => p.id === action.playerId);
+        if (prevPlayer && nextPlayer) {
+          const pay = nextPlayer.committedThisRound - prevPlayer.committedThisRound;
+          if (pay > 0) {
+            vfxRef.current.emitEvent({
+              kind: 'bet',
+              transfers: [{ from: action.playerId, to: 'pot', amount: pay }],
+              prevChipsById: buildChipsById(prev),
+              prevPot: prev.pot,
+              nextChipsById: buildChipsById(next),
+              nextPot: next.pot,
+            });
+          }
+        }
+      }
+    },
+    [scheduleAnteVfx],
+  );
 
   const showToast = useCallback((message: string) => {
     setExitToast(message);
@@ -190,16 +409,12 @@ export function useGameController() {
     }
   }, [state]);
 
-  // Idempotent round / match-end stats recording & showdown auto-display.
+  // Idempotent round / match-end stats recording (never double-counts in StrictMode).
   useEffect(() => {
     if (!state || screen !== 'game') return;
 
     if (state.phase === 'SHOWDOWN') {
       const roundKey = `${matchIdRef.current}:${state.roundNumber}`;
-      if (autoShownRoundKeyRef.current !== roundKey) {
-        autoShownRoundKeyRef.current = roundKey;
-        setShowdownVisible(true);
-      }
       if (!recordedRoundsRef.current.has(roundKey)) {
         recordedRoundsRef.current.add(roundKey);
         const entry = state.logs[state.logs.length - 1];
@@ -209,30 +424,9 @@ export function useGameController() {
           setStats(nextStats);
           saveStats(nextStats);
         }
-        const human = state.players.find((p) => p.isHuman);
-        const humanWon = Boolean(
-          human && state.lastShowdown?.winners.some((w) => w.playerId === human.id),
-        );
-        const humanBust = Boolean(
-          human && state.lastShowdown?.rankings.find((r) => r.playerId === human.id)?.isBust,
-        );
-        if (humanWon) {
-          soundSynth.playWin();
-          triggerHaptic([20, 40, 30, 40, 50], settingsRef.current.hapticsEnabled);
-        } else if (humanBust) {
-          soundSynth.playBust();
-          triggerHaptic([40, 50, 40], settingsRef.current.hapticsEnabled);
-        } else {
-          soundSynth.playLose();
-          triggerHaptic([25, 35], settingsRef.current.hapticsEnabled);
-        }
       }
     } else if (state.phase === 'MATCH_END') {
       const endKey = `${matchIdRef.current}:end`;
-      if (autoShownRoundKeyRef.current !== endKey) {
-        autoShownRoundKeyRef.current = endKey;
-        setShowdownVisible(true);
-      }
       if (!recordedMatchesRef.current.has(endKey)) {
         recordedMatchesRef.current.add(endKey);
         const humanWon = computeDidHumanWinMatch(state);
@@ -240,13 +434,6 @@ export function useGameController() {
         statsRef.current = nextStats;
         setStats(nextStats);
         saveStats(nextStats);
-        if (humanWon) {
-          soundSynth.playWin();
-          triggerHaptic([25, 50, 35, 50, 70], settingsRef.current.hapticsEnabled);
-        } else {
-          soundSynth.playLose();
-          triggerHaptic([30, 40], settingsRef.current.hapticsEnabled);
-        }
       }
     } else {
       setShowdownVisible(false);
@@ -313,6 +500,7 @@ export function useGameController() {
         stateRef.current = next;
         setState(next);
         playFeedbackForAction(prev, next, action, settingsRef.current.hapticsEnabled);
+        emitVfxForTransition(prev, next, action);
       }
     }, delay);
 
@@ -327,6 +515,7 @@ export function useGameController() {
     turnActionSeq,
     activeModal,
     settings.aiSpeed,
+    emitVfxForTransition,
   ]);
 
   const updateSettings = useCallback((patch: Partial<AppSettings>) => {
@@ -345,27 +534,35 @@ export function useGameController() {
     setStats(fresh);
   }, []);
 
-  const startNewMatch = useCallback((config: MatchConfig) => {
-    soundSynth.unlock();
-    const fresh = createMatch(config);
-    matchIdRef.current = createMatchKey('match');
-    recordedRoundsRef.current.clear();
-    recordedMatchesRef.current.clear();
-    autoShownRoundKeyRef.current = null;
-    setActiveModal(null);
-    setCounterOpen(false);
-    setShowdownVisible(false);
-    setState(fresh);
-    setScreen('game');
-    saveActiveMatch(fresh);
-    setHasSavedMatch(true);
-    soundSynth.playDieRoll();
-    soundSynth.playCardDeal();
-    triggerHaptic(18, settingsRef.current.hapticsEnabled);
-  }, []);
+  const startNewMatch = useCallback(
+    (config: MatchConfig) => {
+      soundSynth.unlock();
+      clearDeferredVfxTimer();
+      vfxRef.current.clearAllVfx();
+      const fresh = createMatch(config);
+      matchIdRef.current = createMatchKey('match');
+      recordedRoundsRef.current.clear();
+      recordedMatchesRef.current.clear();
+      setActiveModal(null);
+      setCounterOpen(false);
+      setShowdownVisible(false);
+      stateRef.current = fresh;
+      setState(fresh);
+      setScreen('game');
+      saveActiveMatch(fresh);
+      setHasSavedMatch(true);
+      soundSynth.playDieRoll();
+      soundSynth.playCardDeal();
+      triggerHaptic(18, settingsRef.current.hapticsEnabled);
+      scheduleAnteVfx(fresh);
+    },
+    [clearDeferredVfxTimer, scheduleAnteVfx],
+  );
 
   const continueSavedMatch = useCallback(() => {
     soundSynth.unlock();
+    clearDeferredVfxTimer();
+    vfxRef.current.clearAllVfx();
     const saved = loadActiveMatch();
     if (!saved || saved.phase === 'MATCH_END') {
       saveActiveMatch(null);
@@ -376,20 +573,23 @@ export function useGameController() {
     matchIdRef.current = deriveLoadedMatchKey(saved);
     recordedRoundsRef.current.clear();
     recordedMatchesRef.current.clear();
-    autoShownRoundKeyRef.current = null;
     // Prevent double-counting a round that was already completed prior to resume
     if (saved.phase === 'SHOWDOWN') {
       recordedRoundsRef.current.add(`${matchIdRef.current}:${saved.roundNumber}`);
     }
     setActiveModal(null);
     setCounterOpen(false);
+    // Restore SHOWDOWN immediately without chip-flight replay
     setShowdownVisible(saved.phase === 'SHOWDOWN');
+    stateRef.current = saved;
     setState(saved);
     setScreen('game');
     soundSynth.playButtonTap();
-  }, [showToast]);
+  }, [clearDeferredVfxTimer, showToast]);
 
   const returnHome = useCallback(() => {
+    clearDeferredVfxTimer();
+    vfxRef.current.clearAllVfx();
     const current = stateRef.current;
     if (current && current.phase !== 'MATCH_END') {
       saveActiveMatch(current);
@@ -403,7 +603,7 @@ export function useGameController() {
     setShowdownVisible(false);
     setScreen('home');
     soundSynth.playButtonTap();
-  }, []);
+  }, [clearDeferredVfxTimer]);
 
   const exitApp = useCallback(() => {
     const tryNativeExit = async () => {
@@ -421,7 +621,7 @@ export function useGameController() {
     void tryNativeExit();
   }, [showToast]);
 
-  // Android hardware back button handling via @capacitor/app (safe in browser dev).
+  // Android hardware back button handling via @capacitor/app (skip VFX first!).
   useEffect(() => {
     let cancelled = false;
     let removeListener: (() => Promise<void> | void) | null = null;
@@ -431,6 +631,10 @@ export function useGameController() {
         const mod = await import('@capacitor/app');
         if (cancelled || !mod?.App || typeof mod.App.addListener !== 'function') return;
         const handle = await mod.App.addListener('backButton', () => {
+          if (vfxRef.current.isSequencing) {
+            vfxRef.current.skipActiveSequence();
+            return;
+          }
           if (counterOpenRef.current) {
             setCounterOpen(false);
             return;
@@ -469,17 +673,21 @@ export function useGameController() {
     };
   }, [exitApp]);
 
-  const dispatchHumanAction = useCallback((action: GameAction) => {
-    soundSynth.unlock();
-    const prev = stateRef.current;
-    if (!prev) return;
-    const next = applyAction(prev, action);
-    if (next !== prev) {
-      stateRef.current = next;
-      setState(next);
-      playFeedbackForAction(prev, next, action, settingsRef.current.hapticsEnabled);
-    }
-  }, []);
+  const dispatchHumanAction = useCallback(
+    (action: GameAction) => {
+      soundSynth.unlock();
+      const prev = stateRef.current;
+      if (!prev) return;
+      const next = applyAction(prev, action);
+      if (next !== prev) {
+        stateRef.current = next;
+        setState(next);
+        playFeedbackForAction(prev, next, action, settingsRef.current.hapticsEnabled);
+        emitVfxForTransition(prev, next, action);
+      }
+    },
+    [emitVfxForTransition],
+  );
 
   const getHumanId = (): string | null => {
     const current = stateRef.current;
@@ -579,5 +787,6 @@ export function useGameController() {
     nextRound,
     isAiThinking,
     exitToast,
+    vfx,
   };
 }

@@ -43,3 +43,6 @@ android/local.properties
 android/.idea/
 *.apk
 *.aab
+
+# Intermediate raw asset pipeline outputs
+raw_assets/

@@ -1520,8 +1520,478 @@ input[type='range'].noir-slider::-webkit-slider-thumb {
 /* Compact Short Viewport Adjustments (e.g., 360x700..800) */
 @media (max-height: 740px) {
   .player-hand-cards { min-height: 82px; }
-  .center-hub { padding: 8px 12px; gap: 6px; }
-  .hub-pot-value { font-size: 19px; }
-  .hub-limit-value { font-size: 18px; }
+  .center-hub { padding: 7px 10px; gap: 5px; }
+  .hub-pot-value { font-size: 18px; }
+  .hub-limit-value { font-size: 17px; }
   .home-title { font-size: 24px; }
+  .seat-card { padding: 5px 7px; gap: 3px; }
+  .seat-cards-row { min-height: 36px; }
+}
+
+/* ==========================================================================
+   v1.1.0 — Oval Casino Table, 3D Chip Stacks, Flight & 2-Stage Victory VFX
+   ========================================================================== */
+
+.opponents-grid.count-1 {
+  grid-template-columns: minmax(0, 210px);
+  justify-content: center;
+}
+
+/* Oval Casino Table Stage */
+.casino-table-stage {
+  flex: 1 1 0%;
+  min-height: 0;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 2px 0;
+  overflow: visible;
+}
+
+.casino-table-oval {
+  position: absolute;
+  inset: 14px 4px;
+  border-radius: 999px / 44%;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 0;
+}
+
+.casino-table-rail {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px / 44%;
+  background: linear-gradient(160deg, #3A3222 0%, #1C1914 35%, #5A4A28 52%, #1B1813 78%, #2D2618 100%);
+  box-shadow:
+    0 18px 42px rgba(0, 0, 0, 0.72),
+    0 0 0 1.5px rgba(212, 175, 55, 0.42),
+    inset 0 2px 6px rgba(247, 225, 153, 0.25),
+    inset 0 -3px 8px rgba(0, 0, 0, 0.75);
+}
+
+.casino-table-felt {
+  position: absolute;
+  inset: 8px;
+  border-radius: 999px / 44%;
+  background:
+    radial-gradient(ellipse 72% 62% at 50% 42%, #1F2B42 0%, #131B2B 58%, #0C111C 100%);
+  box-shadow:
+    inset 0 0 36px rgba(0, 0, 0, 0.72),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.casino-table-inlay {
+  position: absolute;
+  inset: 18px;
+  border-radius: 999px / 44%;
+  border: 1px solid rgba(212, 175, 55, 0.26);
+  box-shadow: 0 0 0 1px rgba(212, 175, 55, 0.08);
+}
+
+.casino-table-spotlight {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px / 44%;
+  background: radial-gradient(ellipse 64% 48% at 50% 24%, rgba(240, 207, 101, 0.14) 0%, transparent 70%);
+  opacity: 0.75;
+  transition: opacity 0.35s ease;
+}
+
+.casino-table-img {
+  position: absolute;
+  inset: -6% -4%;
+  width: 108%;
+  height: 112%;
+  object-fit: contain;
+  pointer-events: none;
+  opacity: 0.92;
+  filter: drop-shadow(0 16px 32px rgba(0, 0, 0, 0.65));
+}
+
+.casino-table-glow-ring {
+  position: absolute;
+  inset: -2px;
+  border-radius: 999px / 44%;
+  border: 2px solid transparent;
+  pointer-events: none;
+  transition: border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.casino-table-stage.is-win-glow .casino-table-glow-ring {
+  border-color: rgba(240, 207, 101, 0.8);
+  box-shadow:
+    0 0 28px rgba(212, 175, 55, 0.45),
+    inset 0 0 36px rgba(212, 175, 55, 0.22);
+  animation: tableWinPulse 1.1s ease-in-out infinite;
+}
+
+.casino-table-stage.is-calm-beam .casino-table-glow-ring {
+  border-color: rgba(138, 162, 198, 0.45);
+  box-shadow:
+    0 0 20px rgba(100, 128, 170, 0.24),
+    inset 0 0 28px rgba(120, 145, 185, 0.14);
+}
+
+.casino-table-slots {
+  position: relative;
+  z-index: 2;
+  flex: 1 1 0%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.casino-rim-top,
+.casino-rim-bottom {
+  flex-shrink: 0;
+  width: 100%;
+  padding: 0 2px;
+}
+
+.casino-center-slot {
+  flex: 1 1 0%;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Felt-Integrated Slim CenterHub */
+.casino-center-slot .center-hub {
+  max-width: 266px;
+  padding: 8px 12px;
+  gap: 6px;
+  background: linear-gradient(180deg, rgba(16, 21, 33, 0.82) 0%, rgba(11, 15, 24, 0.88) 100%);
+  border: 1px solid rgba(212, 175, 55, 0.34);
+  backdrop-filter: blur(4px);
+}
+
+.casino-center-slot .hub-pot-bar {
+  padding: 5px 10px;
+}
+
+.casino-center-slot .hub-pot-value {
+  font-size: 20px;
+}
+
+/* Die Atlas Overlay & Tumble */
+.die-badge-box.is-rolling {
+  animation: dieHop 0.42s ease-out;
+}
+
+.die-number-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 19px;
+  font-weight: 900;
+  color: #FFF3C4;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.92), 0 0 10px rgba(212, 175, 55, 0.5);
+  pointer-events: none;
+}
+
+/* 3D Chip Stack Component */
+.chip-stack-view {
+  display: inline-flex;
+  align-items: flex-end;
+  flex-shrink: 0;
+  position: relative;
+}
+
+.chip-stack-col {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.chip-disc {
+  position: absolute;
+  left: 0;
+  border-radius: 50%;
+  display: block;
+  pointer-events: none;
+}
+
+.chip-disc.is-sprite {
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.55));
+}
+
+.chip-disc.is-fallback {
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.55), inset 0 1px 1px rgba(255, 255, 255, 0.45);
+}
+
+.chip-disc.is-fallback.denom-10 {
+  background: radial-gradient(circle at 32% 30%, #F7E199 0%, #D4AF37 58%, #7F6012 100%);
+  border: 2px dashed #1A140A;
+}
+
+.chip-disc.is-fallback.denom-5 {
+  background: radial-gradient(circle at 32% 30%, #F2838A 0%, #C83E46 58%, #6D1D22 100%);
+  border: 2px dashed #F4EDE4;
+}
+
+.chip-disc.is-fallback.denom-1 {
+  background: radial-gradient(circle at 32% 30%, #FFFFFF 0%, #DDE3EE 60%, #7C879C 100%);
+  border: 2px dashed #334055;
+}
+
+/* Chip Flight Overlay Layer (relative to .app-shell matching measureAnchor) */
+.chip-flight-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 60;
+  overflow: hidden;
+}
+
+.flight-chip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-radius: 50%;
+  will-change: transform, opacity;
+  pointer-events: none;
+}
+
+.flight-chip.is-sprite {
+  filter: drop-shadow(0 5px 8px rgba(0, 0, 0, 0.6));
+}
+
+.flight-chip.is-fallback.denom-10 {
+  background: radial-gradient(circle at 32% 30%, #F7E199 0%, #D4AF37 58%, #7F6012 100%);
+  border: 2px dashed #1A140A;
+  box-shadow: 0 5px 10px rgba(0, 0, 0, 0.55);
+}
+
+.flight-chip.is-fallback.denom-5 {
+  background: radial-gradient(circle at 32% 30%, #F2838A 0%, #C83E46 58%, #6D1D22 100%);
+  border: 2px dashed #F4EDE4;
+  box-shadow: 0 5px 10px rgba(0, 0, 0, 0.55);
+}
+
+.flight-chip.is-fallback.denom-1 {
+  background: radial-gradient(circle at 32% 30%, #FFFFFF 0%, #DDE3EE 60%, #7C879C 100%);
+  border: 2px dashed #334055;
+  box-shadow: 0 5px 10px rgba(0, 0, 0, 0.55);
+}
+
+.flight-chip.is-bonus-spark {
+  box-shadow: 0 0 0 2px #F7E199, 0 0 16px rgba(240, 207, 101, 0.85);
+}
+
+/* POT Bounce */
+.hub-pot-bar.pot-bounce {
+  animation: potBounce 0.24s cubic-bezier(0.22, 1.4, 0.36, 1);
+}
+
+/* Winner Glow vs Calm Beam on Seats & PlayerHand */
+.seat-card.is-winner-glow,
+.player-zone.is-winner-glow {
+  border-color: var(--gold-bright);
+  box-shadow:
+    0 0 0 1.5px rgba(240, 207, 101, 0.7),
+    0 0 26px rgba(212, 175, 55, 0.42);
+  animation: winnerGlowRing 1.1s ease-in-out infinite;
+}
+
+.seat-card.is-winner-calm,
+.player-zone.is-winner-calm {
+  border-color: rgba(164, 184, 214, 0.55);
+  box-shadow:
+    0 0 0 1px rgba(164, 184, 214, 0.35),
+    0 0 18px rgba(120, 145, 185, 0.24);
+}
+
+/* Floating Chip Delta & Bonus Badges */
+.chip-delta-float {
+  position: absolute;
+  top: -10px;
+  right: 8px;
+  padding: 2px 7px;
+  border-radius: var(--radius-pill);
+  font-size: 11px;
+  font-weight: 900;
+  pointer-events: none;
+  z-index: 12;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
+  animation: deltaFloatUp 0.95s ease-out forwards;
+}
+
+.chip-delta-float.player-delta {
+  top: -12px;
+  right: 12px;
+  font-size: 13px;
+  padding: 3px 9px;
+}
+
+.chip-delta-float.pos {
+  background: linear-gradient(180deg, #F0CF65 0%, #C49B26 100%);
+  color: #141108;
+}
+
+.chip-delta-float.neg {
+  background: rgba(35, 43, 61, 0.96);
+  color: #C4CBD8;
+  border: 1px solid rgba(138, 148, 166, 0.4);
+}
+
+.bonus-spark-badge {
+  position: absolute;
+  top: -10px;
+  left: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 6px;
+  border-radius: var(--radius-pill);
+  background: rgba(20, 56, 70, 0.95);
+  border: 1px solid var(--cyan);
+  color: #E7F9FF;
+  font-size: 9px;
+  font-weight: 800;
+  pointer-events: none;
+  z-index: 12;
+  box-shadow: 0 0 12px rgba(77, 196, 230, 0.42);
+  animation: toastPop 0.25s ease-out;
+}
+
+.bonus-spark-badge.player-bonus {
+  top: -12px;
+  left: 12px;
+  font-size: 10px;
+}
+
+.sd-bonus-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
+  border-radius: var(--radius-pill);
+  background: rgba(77, 196, 230, 0.16);
+  border: 1px solid rgba(77, 196, 230, 0.45);
+  color: var(--cyan);
+  font-size: 9.5px;
+  font-weight: 800;
+}
+
+/* Victory VFX Layer (Banner + Confetti Canvas) */
+.victory-vfx-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 65;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.confetti-canvas {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+
+.vfx-banner {
+  margin-top: max(env(safe-area-inset-top, 0px), 58px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 18px;
+  border-radius: var(--radius-pill);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.6);
+  animation: bannerDrop 0.26s cubic-bezier(0.22, 1.35, 0.36, 1);
+  pointer-events: none;
+}
+
+.vfx-banner.kind-human_win {
+  background: linear-gradient(180deg, rgba(45, 36, 14, 0.96) 0%, rgba(25, 20, 9, 0.96) 100%);
+  border: 1.5px solid var(--gold-bright);
+  color: var(--gold-bright);
+  box-shadow: 0 0 24px rgba(212, 175, 55, 0.42), 0 12px 30px rgba(0, 0, 0, 0.6);
+}
+
+.vfx-banner.kind-split,
+.vfx-banner.kind-all_bust {
+  background: linear-gradient(180deg, rgba(16, 40, 34, 0.96) 0%, rgba(12, 26, 24, 0.96) 100%);
+  border: 1.5px solid var(--emerald);
+  color: #B4F5D6;
+}
+
+.vfx-banner.kind-ai_win {
+  background: linear-gradient(180deg, rgba(28, 35, 50, 0.95) 0%, rgba(18, 22, 32, 0.95) 100%);
+  border: 1px solid rgba(164, 184, 214, 0.5);
+  color: var(--text-main);
+}
+
+.vfx-banner-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+}
+
+.vfx-banner-sub {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+/* Trophy Spring Entrance */
+.trophy-pop {
+  animation: trophySpring 0.55s cubic-bezier(0.22, 1.5, 0.36, 1);
+}
+
+/* Keyframes */
+@keyframes potBounce {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.08); }
+  100% { transform: scale(1); }
+}
+
+@keyframes winnerGlowRing {
+  0%, 100% {
+    box-shadow: 0 0 0 1.5px rgba(240, 207, 101, 0.55), 0 0 16px rgba(212, 175, 55, 0.28);
+  }
+  50% {
+    box-shadow: 0 0 0 2px rgba(247, 225, 153, 0.9), 0 0 30px rgba(212, 175, 55, 0.52);
+  }
+}
+
+@keyframes tableWinPulse {
+  0%, 100% { opacity: 0.72; }
+  50% { opacity: 1; }
+}
+
+@keyframes deltaFloatUp {
+  0% { opacity: 0; transform: translateY(6px) scale(0.85); }
+  20% { opacity: 1; transform: translateY(-2px) scale(1.06); }
+  80% { opacity: 1; transform: translateY(-8px) scale(1); }
+  100% { opacity: 0; transform: translateY(-16px) scale(0.95); }
+}
+
+@keyframes bannerDrop {
+  0% { opacity: 0; transform: translateY(-16px) scale(0.92); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes dieHop {
+  0% { transform: scale(0.88) rotate(-14deg); }
+  50% { transform: scale(1.12) rotate(10deg); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+
+@keyframes trophySpring {
+  0% { opacity: 0; transform: scale(0.58) translateY(10px); }
+  65% { opacity: 1; transform: scale(1.06) translateY(-4px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
 }

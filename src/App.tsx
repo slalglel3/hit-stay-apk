@@ -1,9 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { ArrowLeft, BarChart3, Home, ScrollText, Settings, X } from 'lucide-react';
 import { getActivePlayers, getBetBounds } from './game/rules';
 import { useGameController } from './hooks/useGameController';
 import { ActionBar } from './components/ActionBar';
+import { CasinoTable } from './components/CasinoTable';
 import { CenterHub } from './components/CenterHub';
+import { ChipFlightLayer } from './components/ChipFlightLayer';
 import { CounterDrawer } from './components/CounterDrawer';
 import { HomeScreen } from './components/HomeScreen';
 import { LogModal } from './components/LogModal';
@@ -12,6 +14,7 @@ import { PlayerHand } from './components/PlayerHand';
 import { RulesModal } from './components/RulesModal';
 import { ShowdownOverlay } from './components/ShowdownOverlay';
 import { StatsSettingsModal } from './components/StatsSettingsModal';
+import { VictoryVfxLayer } from './components/VictoryVfxLayer';
 
 export function App() {
   const ctrl = useGameController();
@@ -42,6 +45,7 @@ export function App() {
     nextRound,
     isAiThinking,
     exitToast,
+    vfx,
   } = ctrl;
 
   const [selectedRevealCardId, setSelectedRevealCardId] = useState<string | null>(null);
@@ -72,6 +76,10 @@ export function App() {
         .filter((p) => !p.isHuman)
         .sort((a, b) => a.seatIndex - b.seatIndex)
     : [];
+
+  // Adaptive rim split: 2-up (3p), 2-up + 1-bottom (4p), 2-up + 2-bottom (5p)
+  const topOpponents = opponents.slice(0, 2);
+  const bottomOpponents = opponents.slice(2);
 
   const isHumanTurn = Boolean(
     state && human && state.activeTurnPlayerId === human.id,
@@ -121,13 +129,6 @@ export function App() {
     });
   };
 
-  const oppGridClass =
-    opponents.length <= 2
-      ? 'count-2'
-      : opponents.length === 3
-        ? 'count-3'
-        : 'count-4';
-
   const revealAllOnTable = Boolean(
     state && (state.phase === 'SHOWDOWN' || state.phase === 'MATCH_END'),
   );
@@ -143,8 +144,41 @@ export function App() {
     return null;
   };
 
+  // Single tap anywhere skips active chip-flight / victory sequence without triggering underlying buttons
+  const handleSkipCapture = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (vfx.isSequencing) {
+      e.stopPropagation();
+      e.preventDefault();
+      vfx.skipActiveSequence();
+    }
+  };
+
+  const displayPot = state ? (vfx.displayPot ?? state.pot) : 0;
+  const humanWinGlow = Boolean(human && vfx.winnerGlowIds.includes(human.id));
+  const calmWinBeam = Boolean(vfx.calmWinnerIds.length > 0 && !humanWinGlow);
+
+  const renderOpponent = (opp: (typeof opponents)[number], compact: boolean) => (
+    <OpponentSeat
+      key={opp.id}
+      player={opp}
+      isDealer={state ? state.firstPlayerId === opp.id : false}
+      isTurn={state ? state.activeTurnPlayerId === opp.id : false}
+      revealAll={revealAllOnTable}
+      compact={compact}
+      toastText={showToastForOpponent(opp.id)}
+      displayChips={vfx.displayChipsById?.[opp.id]}
+      deltaChipBadge={vfx.deltaBadges[opp.id] ?? null}
+      isRoundWinner={vfx.winnerGlowIds.includes(opp.id)}
+      isCalmWinner={vfx.calmWinnerIds.includes(opp.id)}
+      isBonusWinner={vfx.bonusWinnerIds.includes(opp.id)}
+    />
+  );
+
   return (
-    <>
+    <div
+      style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', position: 'relative' }}
+      onPointerDownCapture={handleSkipCapture}
+    >
       {screen === 'home' || !state || !human ? (
         <HomeScreen
           hasSavedMatch={hasSavedMatch}
@@ -231,32 +265,38 @@ export function App() {
 
           {/* Main Portrait Table */}
           <main className="game-table">
-            {/* Opponents Zone */}
-            <section className="opponents-zone" aria-label="상대 좌석">
-              <div className={`opponents-grid ${oppGridClass}`}>
-                {opponents.map((opp) => (
-                  <OpponentSeat
-                    key={opp.id}
-                    player={opp}
-                    isDealer={state.firstPlayerId === opp.id}
-                    isTurn={state.activeTurnPlayerId === opp.id}
-                    revealAll={revealAllOnTable}
-                    compact={opponents.length >= 3}
-                    toastText={showToastForOpponent(opp.id)}
-                  />
-                ))}
-              </div>
-            </section>
-
-            {/* Central Hub */}
-            <CenterHub
-              limit={state.limit}
-              deckRemaining={state.deck.length}
-              pot={state.pot}
-              currentBet={state.currentBet}
-              roundBetCap={roundBetCap}
-              phase={state.phase}
-              isHumanTurn={isHumanTurn}
+            {/* Oval Casino Table Wrapping Opponents & Central Hub */}
+            <CasinoTable
+              opponentCount={opponents.length}
+              isHumanWinGlow={humanWinGlow}
+              isCalmWinBeam={calmWinBeam}
+              topSeats={
+                <div className="opponents-grid count-2">
+                  {topOpponents.map((opp) => renderOpponent(opp, opponents.length >= 4))}
+                </div>
+              }
+              bottomSeats={
+                bottomOpponents.length > 0 ? (
+                  <div
+                    className={`opponents-grid ${bottomOpponents.length === 1 ? 'count-1' : 'count-2'}`}
+                  >
+                    {bottomOpponents.map((opp) => renderOpponent(opp, opponents.length >= 4))}
+                  </div>
+                ) : undefined
+              }
+              centerHub={
+                <CenterHub
+                  limit={state.limit}
+                  deckRemaining={state.deck.length}
+                  pot={displayPot}
+                  currentBet={state.currentBet}
+                  roundBetCap={roundBetCap}
+                  phase={state.phase}
+                  isHumanTurn={isHumanTurn}
+                  potBounceSeq={vfx.potBounceSeq}
+                  dieRollSeq={vfx.dieRollSeq}
+                />
+              }
             />
 
             {/* Player Hand */}
@@ -268,6 +308,11 @@ export function App() {
               isTurn={isHumanTurn}
               selectedCardId={selectedRevealCardId}
               onSelectCard={handleSelectCard}
+              displayChips={vfx.displayChipsById?.[human.id]}
+              deltaChipBadge={vfx.deltaBadges[human.id] ?? null}
+              isRoundWinner={humanWinGlow}
+              isCalmWinner={vfx.calmWinnerIds.includes(human.id)}
+              isBonusWinner={vfx.bonusWinnerIds.includes(human.id)}
             />
 
             {/* Thumb-zone Action Bar */}
@@ -312,8 +357,17 @@ export function App() {
             onRematch={handleRematch}
             onReturnHome={returnHome}
           />
+
+          {/* Chip Flight Layer mounted inside .app-shell to match measureAnchor() coordinates */}
+          <ChipFlightLayer flights={vfx.activeFlights} onLand={vfx.onFlightLand} />
         </div>
       )}
+
+      {/* Global Victory VFX Overlay Layer (pointer-events: none) */}
+      <VictoryVfxLayer
+        banner={vfx.banner}
+        confettiTriggerSeq={vfx.confettiTriggerSeq}
+      />
 
       {/* Global Modals */}
       <RulesModal
@@ -415,7 +469,7 @@ export function App() {
           {exitToast}
         </div>
       )}
-    </>
+    </div>
   );
 }
 

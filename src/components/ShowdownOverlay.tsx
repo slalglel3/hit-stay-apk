@@ -1,4 +1,6 @@
-import { Coins, Crown, Home, RotateCcw, Trophy, X } from 'lucide-react';
+import { useState } from 'react';
+import { Coins, Crown, Home, RotateCcw, Sparkles, Trophy, X } from 'lucide-react';
+import { TROPHY_GOLD_URL } from '../assets/atlas';
 import type { GameState, ShowdownResult } from '../game/types';
 import { CardView } from './CardView';
 
@@ -26,6 +28,8 @@ export function ShowdownOverlay({
   onRematch,
   onReturnHome,
 }: ShowdownOverlayProps) {
+  const [trophyError, setTrophyError] = useState(false);
+
   if (!open) return null;
 
   const isMatchEnd = state.phase === 'MATCH_END';
@@ -80,6 +84,40 @@ export function ShowdownOverlay({
           <div className="modal-body-scroll">
             <div className="modal-content">
               <div className="sd-reason-banner">
+                {humanWonMatch && (
+                  <div
+                    className="trophy-pop"
+                    style={{
+                      width: '112px',
+                      height: '112px',
+                      minWidth: '112px',
+                      minHeight: '112px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      marginBottom: '2px',
+                    }}
+                  >
+                    {!trophyError ? (
+                      <img
+                        src={TROPHY_GOLD_URL}
+                        alt="우승 트로피"
+                        draggable={false}
+                        onError={() => setTrophyError(true)}
+                        style={{
+                          width: '112px',
+                          height: '112px',
+                          objectFit: 'contain',
+                          display: 'block',
+                          filter: 'drop-shadow(0 8px 18px rgba(212,175,55,0.45))',
+                        }}
+                      />
+                    ) : (
+                      <Trophy size={72} color="#F0CF65" strokeWidth={1.6} />
+                    )}
+                  </div>
+                )}
+
                 <span
                   style={{
                     fontSize: '20px',
@@ -306,7 +344,7 @@ export function ShowdownOverlay({
                         gap: '8px',
                       }}
                     >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
                         <span
                           style={{
                             fontSize: '13px',
@@ -320,18 +358,14 @@ export function ShowdownOverlay({
                           <span className="status-badge turn">승리</span>
                         )}
                         {winInfo && winInfo.remainderBonus > 0 && (
-                          <span
-                            className="tnum"
-                            style={{
-                              fontSize: '9.5px',
-                              fontWeight: 800,
-                              padding: '2px 5px',
-                              borderRadius: '6px',
-                              background: 'rgba(77,196,230,0.16)',
-                              color: 'var(--cyan)',
-                            }}
-                          >
-                            잔여 +{winInfo.remainderBonus}
+                          <span className="sd-bonus-chip tnum">
+                            <span
+                              className="icon-box"
+                              style={{ width: '10px', height: '10px', minWidth: '10px', minHeight: '10px' }}
+                            >
+                              <Sparkles size={10} />
+                            </span>
+                            <span>+{winInfo.remainderBonus} 선 보너스</span>
                           </span>
                         )}
                       </div>

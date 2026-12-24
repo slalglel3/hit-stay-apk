@@ -1,6 +1,7 @@
-import { Coins } from 'lucide-react';
+import { Coins, Sparkles } from 'lucide-react';
 import type { PlayerState, RoundPhase } from '../game/types';
 import { CardView } from './CardView';
+import { ChipStackView } from './ChipStackView';
 
 interface PlayerHandProps {
   player: PlayerState;
@@ -10,6 +11,11 @@ interface PlayerHandProps {
   isTurn: boolean;
   selectedCardId: string | null;
   onSelectCard: (cardId: string) => void;
+  displayChips?: number;
+  deltaChipBadge?: number | null;
+  isRoundWinner?: boolean;
+  isCalmWinner?: boolean;
+  isBonusWinner?: boolean;
 }
 
 export function PlayerHand({
@@ -20,10 +26,16 @@ export function PlayerHand({
   isTurn,
   selectedCardId,
   onSelectCard,
+  displayChips,
+  deltaChipBadge = null,
+  isRoundWinner = false,
+  isCalmWinner = false,
+  isBonusWinner = false,
 }: PlayerHandProps) {
   const sum = player.hand.reduce((acc, c) => acc + c.value, 0);
   const diff = sum - limit;
   const isChooseReveal = phase === 'CHOOSE_REVEAL' && isTurn && !player.folded;
+  const shownChips = displayChips ?? player.chips;
 
   let deltaClass = 'safe';
   let deltaText = `${diff} 여유`;
@@ -41,12 +53,39 @@ export function PlayerHand({
     'player-zone',
     isTurn ? 'is-turn' : '',
     isChooseReveal ? 'is-reveal-prompt' : '',
+    isRoundWinner ? 'is-winner-glow' : '',
+    isCalmWinner && !isRoundWinner ? 'is-winner-calm' : '',
   ]
     .filter(Boolean)
     .join(' ');
 
   return (
-    <section className={zoneClasses} aria-label="내 패">
+    <section
+      className={zoneClasses}
+      aria-label="내 패"
+      data-seat-id={player.id}
+    >
+      {deltaChipBadge !== null && deltaChipBadge !== 0 && (
+        <div
+          className={`chip-delta-float player-delta tnum ${deltaChipBadge > 0 ? 'pos' : 'neg'}`}
+          aria-live="polite"
+        >
+          {deltaChipBadge > 0 ? `+${deltaChipBadge}` : deltaChipBadge}
+        </div>
+      )}
+
+      {isBonusWinner && (
+        <div className="bonus-spark-badge player-bonus tnum">
+          <span
+            className="icon-box"
+            style={{ width: '10px', height: '10px', minWidth: '10px', minHeight: '10px' }}
+          >
+            <Sparkles size={9} />
+          </span>
+          <span>+1 선 보너스</span>
+        </div>
+      )}
+
       <div className="player-status-row">
         <div className="player-sum-group">
           {isDealer && (
@@ -92,13 +131,14 @@ export function PlayerHand({
 
       <div className="player-meta-row tnum">
         <span className="player-chips-val">
+          <ChipStackView amount={shownChips} size="xs" maxStacks={3} />
           <span
             className="icon-box"
-            style={{ width: '14px', height: '14px', minWidth: '14px', minHeight: '14px' }}
+            style={{ width: '13px', height: '13px', minWidth: '13px', minHeight: '13px', marginLeft: '2px' }}
           >
-            <Coins size={13} />
+            <Coins size={12} />
           </span>
-          <span>보유 {player.chips}</span>
+          <span>보유 {shownChips}</span>
         </span>
         <span>
           이번 R 투입 <strong style={{ color: 'var(--text-main)' }}>{player.committedThisRound}</strong>

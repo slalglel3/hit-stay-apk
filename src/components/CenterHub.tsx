@@ -1,5 +1,8 @@
-import { Coins, Layers } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Layers } from 'lucide-react';
+import { DIE_ATLAS, DIE_ATLAS_URL, getDieFrame } from '../assets/atlas';
 import type { RoundPhase } from '../game/types';
+import { ChipStackView } from './ChipStackView';
 
 interface CenterHubProps {
   limit: number;
@@ -9,6 +12,8 @@ interface CenterHubProps {
   roundBetCap: number;
   phase: RoundPhase;
   isHumanTurn: boolean;
+  potBounceSeq?: number;
+  dieRollSeq?: number;
 }
 
 const PHASE_LABEL: Record<RoundPhase, string> = {
@@ -20,14 +25,99 @@ const PHASE_LABEL: Record<RoundPhase, string> = {
   MATCH_END: '매치 종료',
 };
 
-function OctaDieBadge({ value }: { value: number }) {
+const DIE_SIZE_PX = 52;
+const DIE_TUMBLE_KEYS = ['d8_0', 'd8_1', 'd8_2', 'd8_3', 'd8_4', 'd8_5', 'd8_6', 'd8_7'];
+const DIE_TUMBLE_MS = 420;
+
+function getDieSpriteStyle(key: string, sizePx: number) {
+  const frame = getDieFrame(key);
+  if (
+    !frame ||
+    frame.w <= 0 ||
+    frame.h <= 0 ||
+    DIE_ATLAS.size.w <= 0 ||
+    DIE_ATLAS.size.h <= 0
+  ) {
+    return null;
+  }
+  const scaleX = sizePx / frame.w;
+  const scaleY = sizePx / frame.h;
+  return {
+    backgroundImage: `url(${DIE_ATLAS_URL})`,
+    backgroundSize: `${DIE_ATLAS.size.w * scaleX}px ${DIE_ATLAS.size.h * scaleY}px`,
+    backgroundPosition: `-${frame.x * scaleX}px -${frame.y * scaleY}px`,
+    backgroundRepeat: 'no-repeat',
+  };
+}
+
+function OctaDieBadge({ value, dieRollSeq = 0 }: { value: number; dieRollSeq?: number }) {
+  const [dieAtlasReady, setDieAtlasReady] = useState(false);
+  const useAtlas = dieAtlasReady;
+  const [rolling, setRolling] = useState(false);
+  const [frameKey, setFrameKey] = useState<string>('d8_rest');
+  const prevSeqRef = useRef<number>(dieRollSeq);
+
+  useEffect(() => {
+    if (typeof Image === 'undefined') return;
+    let cancelled = false;
+    const img = new Image();
+    img.onload = () => {
+      if (!cancelled) setDieAtlasReady(true);
+    };
+    img.onerror = () => {
+      if (!cancelled) setDieAtlasReady(false);
+    };
+    img.src = DIE_ATLAS_URL;
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (dieRollSeq <= 0 || dieRollSeq === prevSeqRef.current) return;
+    prevSeqRef.current = dieRollSeq;
+
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReduced) {
+      setRolling(false);
+      setFrameKey('d8_rest');
+      return;
+    }
+
+    setRolling(true);
+    let idx = 0;
+    const stepMs = Math.max(45, Math.floor(DIE_TUMBLE_MS / DIE_TUMBLE_KEYS.length));
+    setFrameKey(DIE_TUMBLE_KEYS[0]);
+
+    const intervalId = setInterval(() => {
+      idx += 1;
+      if (idx >= DIE_TUMBLE_KEYS.length) {
+        clearInterval(intervalId);
+        setFrameKey('d8_rest');
+        setRolling(false);
+      } else {
+        setFrameKey(DIE_TUMBLE_KEYS[idx]);
+      }
+    }, stepMs);
+
+    return () => {
+      clearInterval(intervalId);
+    };
+  }, [dieRollSeq]);
+
+  const spriteStyle = useAtlas ? getDieSpriteStyle(frameKey, DIE_SIZE_PX) : null;
+
   return (
     <div
+      className={`die-badge-box ${rolling ? 'is-rolling' : ''}`}
       style={{
-        width: '48px',
-        height: '48px',
-        minWidth: '48px',
-        minHeight: '48px',
+        width: `${DIE_SIZE_PX}px`,
+        height: `${DIE_SIZE_PX}px`,
+        minWidth: `${DIE_SIZE_PX}px`,
+        minHeight: `${DIE_SIZE_PX}px`,
         position: 'relative',
         display: 'flex',
         alignItems: 'center',
@@ -36,45 +126,62 @@ function OctaDieBadge({ value }: { value: number }) {
       }}
       aria-label={`한계 주사위 ${value}`}
     >
-      <svg
-        width="48"
-        height="48"
-        viewBox="0 0 48 48"
-        style={{ display: 'block', flexShrink: 0 }}
-        aria-hidden="true"
-      >
-        <defs>
-          <linearGradient id="dieGoldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#F0CF65" />
-            <stop offset="55%" stopColor="#C99F2B" />
-            <stop offset="100%" stopColor="#7C5E12" />
-          </linearGradient>
-        </defs>
-        <polygon
-          points="15,3 33,3 45,15 45,33 33,45 15,45 3,33 3,15"
-          fill="#1A2130"
-          stroke="url(#dieGoldGrad)"
-          strokeWidth="2.2"
-        />
-        <polygon
-          points="17,7 31,7 41,17 41,31 31,41 17,41 7,31 7,17"
-          fill="none"
-          stroke="rgba(212,175,55,0.28)"
-          strokeWidth="1"
-        />
-        <text
-          x="24"
-          y="25.5"
-          textAnchor="middle"
-          dominantBaseline="central"
-          fill="#F7E199"
-          fontSize="21"
-          fontWeight="900"
-          style={{ fontVariantNumeric: 'tabular-nums' }}
+      {spriteStyle ? (
+        <>
+          <div
+            style={{
+              width: `${DIE_SIZE_PX}px`,
+              height: `${DIE_SIZE_PX}px`,
+              minWidth: `${DIE_SIZE_PX}px`,
+              minHeight: `${DIE_SIZE_PX}px`,
+              ...spriteStyle,
+            }}
+          />
+          {!rolling && (
+            <span className="die-number-overlay tnum">{value}</span>
+          )}
+        </>
+      ) : (
+        <svg
+          width="48"
+          height="48"
+          viewBox="0 0 48 48"
+          style={{ display: 'block', flexShrink: 0 }}
+          aria-hidden="true"
         >
-          {value}
-        </text>
-      </svg>
+          <defs>
+            <linearGradient id="dieGoldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#F0CF65" />
+              <stop offset="55%" stopColor="#C99F2B" />
+              <stop offset="100%" stopColor="#7C5E12" />
+            </linearGradient>
+          </defs>
+          <polygon
+            points="15,3 33,3 45,15 45,33 33,45 15,45 3,33 3,15"
+            fill="#1A2130"
+            stroke="url(#dieGoldGrad)"
+            strokeWidth="2.2"
+          />
+          <polygon
+            points="17,7 31,7 41,17 41,31 31,41 17,41 7,31 7,17"
+            fill="none"
+            stroke="rgba(212,175,55,0.28)"
+            strokeWidth="1"
+          />
+          <text
+            x="24"
+            y="25.5"
+            textAnchor="middle"
+            dominantBaseline="central"
+            fill="#F7E199"
+            fontSize="21"
+            fontWeight="900"
+            style={{ fontVariantNumeric: 'tabular-nums' }}
+          >
+            {rolling ? '?' : value}
+          </text>
+        </svg>
+      )}
     </div>
   );
 }
@@ -87,6 +194,8 @@ export function CenterHub({
   roundBetCap,
   phase,
   isHumanTurn,
+  potBounceSeq = 0,
+  dieRollSeq = 0,
 }: CenterHubProps) {
   return (
     <div className="center-hub-wrap">
@@ -107,7 +216,7 @@ export function CenterHub({
       <div className="center-hub">
         <div className="hub-top-row">
           <div className="hub-die-block">
-            <OctaDieBadge value={limit} />
+            <OctaDieBadge value={limit} dieRollSeq={dieRollSeq} />
             <div className="hub-die-meta">
               <span className="hub-label">한계 숫자</span>
               <span className="hub-limit-value tnum">{limit}</span>
@@ -125,20 +234,13 @@ export function CenterHub({
           </div>
         </div>
 
-        <div className="hub-pot-bar">
+        <div
+          key={`pot-${potBounceSeq}`}
+          className={`hub-pot-bar ${potBounceSeq > 0 ? 'pot-bounce' : ''}`}
+          data-pot-anchor="true"
+        >
           <div className="hub-pot-left">
-            <span
-              className="icon-box"
-              style={{
-                width: '18px',
-                height: '18px',
-                minWidth: '18px',
-                minHeight: '18px',
-                color: 'var(--gold-bright)',
-              }}
-            >
-              <Coins size={16} />
-            </span>
+            <ChipStackView amount={pot} size="xs" maxStacks={3} />
             <span className="hub-pot-label">POT</span>
           </div>
           <span className="hub-pot-value tnum">{pot}</span>
@@ -146,7 +248,7 @@ export function CenterHub({
 
         <div className="hub-bet-meta tnum">
           <span className="hub-bet-item">
-            현재 베팅 <strong>{currentBet}</strong>
+            베팅 <strong>{currentBet}</strong>
           </span>
           <span className="hub-bet-item">
             상한(Cap) <strong>{roundBetCap}</strong>

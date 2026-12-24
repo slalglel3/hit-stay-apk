@@ -1,4 +1,4 @@
-import { Coins } from 'lucide-react';
+import { Coins, Sparkles } from 'lucide-react';
 import type { Persona, PlayerState } from '../game/types';
 import { CardView } from './CardView';
 
@@ -16,6 +16,11 @@ interface OpponentSeatProps {
   revealAll?: boolean;
   compact?: boolean;
   toastText?: string | null;
+  displayChips?: number;
+  deltaChipBadge?: number | null;
+  isRoundWinner?: boolean;
+  isCalmWinner?: boolean;
+  isBonusWinner?: boolean;
 }
 
 export function OpponentSeat({
@@ -25,6 +30,11 @@ export function OpponentSeat({
   revealAll = false,
   compact = false,
   toastText,
+  displayChips,
+  deltaChipBadge = null,
+  isRoundWinner = false,
+  isCalmWinner = false,
+  isBonusWinner = false,
 }: OpponentSeatProps) {
   const personaLabel = player.persona ? PERSONA_SHORT[player.persona] : '';
   const visibleSum = player.hand.reduce(
@@ -32,6 +42,7 @@ export function OpponentSeat({
     0,
   );
   const hasVisible = player.hand.some((c) => c.revealed || revealAll);
+  const shownChips = displayChips ?? player.chips;
 
   const classes = [
     'seat-card',
@@ -39,12 +50,35 @@ export function OpponentSeat({
     isTurn ? 'is-turn' : '',
     player.folded ? 'is-folded' : '',
     player.eliminated ? 'is-eliminated' : '',
+    isRoundWinner ? 'is-winner-glow' : '',
+    isCalmWinner && !isRoundWinner ? 'is-winner-calm' : '',
   ]
     .filter(Boolean)
     .join(' ');
 
   return (
-    <div className={classes}>
+    <div className={classes} data-seat-id={player.id}>
+      {deltaChipBadge !== null && deltaChipBadge !== 0 && (
+        <div
+          className={`chip-delta-float tnum ${deltaChipBadge > 0 ? 'pos' : 'neg'}`}
+          aria-live="polite"
+        >
+          {deltaChipBadge > 0 ? `+${deltaChipBadge}` : deltaChipBadge}
+        </div>
+      )}
+
+      {isBonusWinner && (
+        <div className="bonus-spark-badge tnum">
+          <span
+            className="icon-box"
+            style={{ width: '10px', height: '10px', minWidth: '10px', minHeight: '10px' }}
+          >
+            <Sparkles size={9} />
+          </span>
+          <span>+1 선</span>
+        </div>
+      )}
+
       <div className="seat-top-row">
         <div className="seat-name-wrap">
           {isDealer && (
@@ -76,13 +110,13 @@ export function OpponentSeat({
           >
             <Coins size={11} />
           </span>
-          {player.chips}
+          {shownChips}
         </span>
 
         <span className="seat-commit tnum">
           {player.eliminated
             ? personaLabel || '탈락'
-            : `${player.hand.length}장${player.committedThisRound > 0 ? ` · 투입 ${player.committedThisRound}` : ''}`}
+            : `${player.hand.length}장${player.committedThisRound > 0 ? ` · ${player.committedThisRound}` : ''}`}
         </span>
       </div>
 

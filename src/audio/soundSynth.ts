@@ -232,6 +232,40 @@ class SoundSynthesizer {
       this.playTone(freq, freq * 0.96, 0.22, 0.13, 'sine', idx * 0.095, ctx);
     });
   }
+
+  public playChipLanding(stepIndex: number, overrideEnabled?: boolean): void {
+    if (!this.canPlay(overrideEnabled)) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const clampedStep = Math.min(Math.max(0, Math.floor(stepIndex)), 7);
+    const freq = 1950 + clampedStep * 85;
+    this.playTone(freq, freq * 0.78, 0.036, 0.13, 'triangle', 0, ctx);
+    this.playTone(freq * 1.35, freq * 1.05, 0.026, 0.075, 'sine', 0.012, ctx);
+  }
+
+  public playSplitChime(overrideEnabled?: boolean): void {
+    if (!this.canPlay(overrideEnabled)) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    // Gentle dual chime for tie split / all-bust redistribution
+    this.playTone(659.25, 659.25, 0.28, 0.12, 'sine', 0, ctx);
+    this.playTone(987.77, 987.77, 0.34, 0.11, 'triangle', 0.085, ctx);
+  }
+
+  public playChampionFanfare(overrideEnabled?: boolean): void {
+    if (!this.canPlay(overrideEnabled)) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    // Warm low C3 pad underpinning the celebratory arpeggio
+    this.playTone(130.81, 130.81, 0.95, 0.14, 'triangle', 0, ctx);
+    this.playTone(196.0, 196.0, 0.9, 0.08, 'sine', 0.02, ctx);
+    // Bright C5 - E5 - G5 - B5 - C6 - E6 ascending arpeggio
+    const notes = [523.25, 659.25, 783.99, 987.77, 1046.5, 1318.51];
+    notes.forEach((freq, idx) => {
+      const dur = idx === notes.length - 1 ? 0.56 : 0.24;
+      this.playTone(freq, freq, dur, 0.16, 'triangle', idx * 0.075, ctx);
+    });
+  }
 }
 
 export const soundSynth = new SoundSynthesizer();

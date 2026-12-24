@@ -3,12 +3,15 @@ import { Coins, Crown, Home, RotateCcw, Sparkles, Trophy, X } from 'lucide-react
 import { TROPHY_GOLD_URL } from '../assets/atlas';
 import type { GameState, ShowdownResult } from '../game/types';
 import { CardView } from './CardView';
+import { IconBox } from './IconBox';
 
 interface ShowdownOverlayProps {
   open: boolean;
   state: GameState;
+  humanEliminated?: boolean;
   onClose: () => void;
   onNextRound: () => void;
+  onFastForward?: () => void;
   onRematch: () => void;
   onReturnHome: () => void;
 }
@@ -23,8 +26,10 @@ const REASON_LABEL: Record<ShowdownResult['reason'], string> = {
 export function ShowdownOverlay({
   open,
   state,
+  humanEliminated = false,
   onClose,
   onNextRound,
+  onFastForward,
   onRematch,
   onReturnHome,
 }: ShowdownOverlayProps) {
@@ -52,18 +57,9 @@ export function ShowdownOverlay({
         <div className="modal-sheet gold-border">
           <div className="modal-header">
             <div className="modal-title">
-              <span
-                className="icon-box"
-                style={{
-                  width: '20px',
-                  height: '20px',
-                  minWidth: '20px',
-                  minHeight: '20px',
-                  color: 'var(--gold-bright)',
-                }}
-              >
+              <IconBox size={20} color="var(--gold-bright)">
                 <Trophy size={18} />
-              </span>
+              </IconBox>
               <span>매치 종료</span>
             </div>
             <button
@@ -72,12 +68,9 @@ export function ShowdownOverlay({
               onClick={onClose}
               aria-label="닫기"
             >
-              <span
-                className="icon-box"
-                style={{ width: '18px', height: '18px', minWidth: '18px', minHeight: '18px' }}
-              >
+              <IconBox size={18}>
                 <X size={18} />
-              </span>
+              </IconBox>
             </button>
           </div>
 
@@ -197,18 +190,9 @@ export function ShowdownOverlay({
                         color: idx === 0 ? 'var(--gold-bright)' : 'var(--text-main)',
                       }}
                     >
-                      <span
-                        className="icon-box"
-                        style={{
-                          width: '14px',
-                          height: '14px',
-                          minWidth: '14px',
-                          minHeight: '14px',
-                          color: 'var(--gold)',
-                        }}
-                      >
+                      <IconBox size={14} color="var(--gold)">
                         <Coins size={13} />
-                      </span>
+                      </IconBox>
                       {p.chips}
                     </span>
                   </div>
@@ -219,21 +203,15 @@ export function ShowdownOverlay({
 
           <div className="modal-footer">
             <button type="button" className="act-btn ghost" onClick={onReturnHome}>
-              <span
-                className="icon-box"
-                style={{ width: '15px', height: '15px', minWidth: '15px', minHeight: '15px' }}
-              >
+              <IconBox size={15}>
                 <Home size={15} />
-              </span>
+              </IconBox>
               <span>홈으로</span>
             </button>
             <button type="button" className="act-btn gold" onClick={onRematch}>
-              <span
-                className="icon-box"
-                style={{ width: '15px', height: '15px', minWidth: '15px', minHeight: '15px' }}
-              >
+              <IconBox size={15}>
                 <RotateCcw size={15} />
-              </span>
+              </IconBox>
               <span>다시 플레이</span>
             </button>
           </div>
@@ -262,18 +240,9 @@ export function ShowdownOverlay({
       <div className="modal-sheet gold-border">
         <div className="modal-header">
           <div className="modal-title">
-            <span
-              className="icon-box"
-              style={{
-                width: '20px',
-                height: '20px',
-                minWidth: '20px',
-                minHeight: '20px',
-                color: 'var(--gold-bright)',
-              }}
-            >
+            <IconBox size={20} color="var(--gold-bright)">
               <Crown size={18} />
-            </span>
+            </IconBox>
             <span className="tnum">R{state.roundNumber} 쇼다운</span>
           </div>
           <button
@@ -282,12 +251,9 @@ export function ShowdownOverlay({
             onClick={onClose}
             aria-label="닫기"
           >
-            <span
-              className="icon-box"
-              style={{ width: '18px', height: '18px', minWidth: '18px', minHeight: '18px' }}
-            >
+            <IconBox size={18}>
               <X size={18} />
-            </span>
+            </IconBox>
           </button>
         </div>
 
@@ -359,12 +325,9 @@ export function ShowdownOverlay({
                         )}
                         {winInfo && winInfo.remainderBonus > 0 && (
                           <span className="sd-bonus-chip tnum">
-                            <span
-                              className="icon-box"
-                              style={{ width: '10px', height: '10px', minWidth: '10px', minHeight: '10px' }}
-                            >
+                            <IconBox size={10}>
                               <Sparkles size={10} />
-                            </span>
+                            </IconBox>
                             <span>+{winInfo.remainderBonus} 선 보너스</span>
                           </span>
                         )}
@@ -432,16 +395,49 @@ export function ShowdownOverlay({
           </div>
         </div>
 
-        <div className="modal-footer">
+        <div className="modal-footer" style={{ flexWrap: 'wrap', gap: '6px' }}>
           <button
             type="button"
             className="act-btn ghost"
-            style={{ flex: '0 0 84px' }}
+            style={{
+              flex: humanEliminated && onFastForward && !willMatchEndNext ? '1 1 0%' : '0 0 auto',
+              padding: humanEliminated && onFastForward && !willMatchEndNext ? '8px 8px' : '8px 14px',
+              minWidth: 0,
+              fontSize: humanEliminated && onFastForward && !willMatchEndNext ? '12px' : '13px',
+              whiteSpace: 'nowrap',
+            }}
             onClick={onClose}
           >
-            테이블 보기
+            {humanEliminated && onFastForward && !willMatchEndNext ? '테이블' : '테이블 보기'}
           </button>
-          <button type="button" className="act-btn gold" onClick={onNextRound}>
+          {humanEliminated && onFastForward && !willMatchEndNext && (
+            <button
+              type="button"
+              className="act-btn outline-gold"
+              style={{
+                flex: '1 1 0%',
+                minWidth: 0,
+                padding: '8px 8px',
+                whiteSpace: 'nowrap',
+                fontSize: '12px',
+              }}
+              onClick={onFastForward}
+            >
+              즉시 결과
+            </button>
+          )}
+          <button
+            type="button"
+            className="act-btn gold"
+            style={{
+              flex: '1 1 0%',
+              minWidth: 0,
+              padding: humanEliminated && onFastForward && !willMatchEndNext ? '8px 8px' : '8px 12px',
+              whiteSpace: 'nowrap',
+              fontSize: humanEliminated && onFastForward && !willMatchEndNext ? '12px' : '13.5px',
+            }}
+            onClick={onNextRound}
+          >
             {willMatchEndNext ? '최종 결과 보기' : '다음 라운드'}
           </button>
         </div>

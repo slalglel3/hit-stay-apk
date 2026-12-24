@@ -310,7 +310,7 @@ export function startRound(state: GameState, rng: Rng = Math.random): GameState 
     lastShowdown: null,
     roundStartHumanChips,
     lastActionToast: {
-      playerId: nextFirstPlayerId,
+      playerId: 'system',
       text: `R${nextRoundNumber} 시작 · 한계 ${limit}`,
       seq: (state.lastActionToast?.seq ?? 0) + 1,
     },

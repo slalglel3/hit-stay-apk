@@ -458,6 +458,17 @@ export function saveSettings(settings: AppSettings, storage?: StorageLike): bool
   }
 }
 
+export function isSpectatingRound(state: GameState, entry: RoundLogEntry): boolean {
+  const human = state.players.find((p) => p.isHuman);
+  if (!human) return false;
+  return (
+    human.eliminated &&
+    state.roundStartHumanChips === 0 &&
+    entry.humanDelta === 0 &&
+    entry.humanSum === 0
+  );
+}
+
 export function recordRoundStats(
   stats: PlayerStats,
   state: GameState,
@@ -465,11 +476,9 @@ export function recordRoundStats(
 ): PlayerStats {
   const diff = state.config.difficulty;
   const prevDiff = stats.byDifficulty[diff];
-  const human = state.players.find((p) => p.isHuman);
-  const humanWinner = human
-    ? state.lastShowdown?.winners.find((w) => w.playerId === human.id)
-    : undefined;
-  const wonAmount = humanWinner ? humanWinner.payout : Math.max(0, entry.humanDelta);
+  // Track net profit (entry.humanDelta) so huge raises winning small blinds or losing ties
+  // never inflate bestSinglePot (key name preserved for version: 1 save compatibility).
+  const netProfit = Math.max(0, entry.humanDelta);
 
   const nextRecentLogs = [...stats.recentLogs, { ...entry, winnerNames: [...entry.winnerNames] }].slice(
     -MAX_RECENT_LOGS,
@@ -481,7 +490,7 @@ export function recordRoundStats(
     totalWins: stats.totalWins,
     totalRounds: stats.totalRounds + 1,
     totalBusts: stats.totalBusts + (entry.humanBust ? 1 : 0),
-    bestSinglePot: Math.max(stats.bestSinglePot, wonAmount),
+    bestSinglePot: Math.max(stats.bestSinglePot, netProfit),
     byDifficulty: {
       easy: diff === 'easy'
         ? { ...prevDiff, rounds: prevDiff.rounds + 1, busts: prevDiff.busts + (entry.humanBust ? 1 : 0) }

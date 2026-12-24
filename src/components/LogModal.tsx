@@ -1,5 +1,6 @@
 import { ScrollText, X } from 'lucide-react';
 import type { RoundLogEntry, ShowdownResult } from '../game/types';
+import { IconBox } from './IconBox';
 
 interface LogModalProps {
   open: boolean;
@@ -30,18 +31,9 @@ export function LogModal({ open, logs, onClose }: LogModalProps) {
       <div className="modal-sheet" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
           <div className="modal-title">
-            <span
-              className="icon-box"
-              style={{
-                width: '20px',
-                height: '20px',
-                minWidth: '20px',
-                minHeight: '20px',
-                color: 'var(--gold-bright)',
-              }}
-            >
+            <IconBox size={20} color="var(--gold-bright)">
               <ScrollText size={18} />
-            </span>
+            </IconBox>
             <span>라운드 로그</span>
           </div>
           <button
@@ -50,12 +42,9 @@ export function LogModal({ open, logs, onClose }: LogModalProps) {
             onClick={onClose}
             aria-label="닫기"
           >
-            <span
-              className="icon-box"
-              style={{ width: '18px', height: '18px', minWidth: '18px', minHeight: '18px' }}
-            >
+            <IconBox size={18}>
               <X size={18} />
-            </span>
+            </IconBox>
           </button>
         </div>
 
@@ -73,7 +62,7 @@ export function LogModal({ open, logs, onClose }: LogModalProps) {
                 아직 완료된 라운드가 없습니다.
               </div>
             ) : (
-              reversed.map((entry) => {
+              reversed.map((entry, idx) => {
                 const deltaColor =
                   entry.humanDelta > 0
                     ? 'var(--emerald)'
@@ -84,7 +73,7 @@ export function LogModal({ open, logs, onClose }: LogModalProps) {
                   entry.humanDelta > 0 ? `+${entry.humanDelta}` : `${entry.humanDelta}`;
 
                 return (
-                  <div key={`${entry.roundNumber}-${entry.pot}-${entry.limit}`} className="sd-player-card">
+                  <div key={`${idx}-${entry.roundNumber}-${entry.limit}-${entry.pot}`} className="sd-player-card">
                     <div
                       style={{
                         display: 'flex',

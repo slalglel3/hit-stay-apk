@@ -42,6 +42,8 @@ export function getRemainingCountsForViewer(
     '-1': DECK_COMPOSITION['-1'],
   };
 
+  const revealAll = state.phase === 'SHOWDOWN' || state.phase === 'MATCH_END';
+
   for (const player of state.players) {
     if (player.id === viewerId) {
       for (const card of player.hand) {
@@ -49,7 +51,7 @@ export function getRemainingCountsForViewer(
       }
     } else {
       for (const card of player.hand) {
-        if (card.revealed) {
+        if (revealAll || card.revealed) {
           counts[card.value] = Math.max(0, counts[card.value] - 1);
         }
       }

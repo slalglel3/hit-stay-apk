@@ -184,4 +184,23 @@ describe('probability & zero-leakage isolation', () => {
     expect(dist.bustProb).toBeCloseTo(bustPairs / totalPairs, 10);
     expect(dist.nonBustMean).toBeCloseTo(nonBustSum / nonBustPairs, 10);
   });
+
+  it('subtracts all opponent cards in SHOWDOWN and MATCH_END phases while preserving active-phase isolation', () => {
+    const active = buildControlledState();
+    const viewerId = active.players[0].id;
+    const activeCounts = getRemainingCountsForViewer(active, viewerId);
+    // During active phase, opponent private cards (6, 3, -1, 2) are NOT subtracted -> 30 remain
+    expect(CARD_VALUES.reduce((acc, v) => acc + activeCounts[v], 0)).toBe(30);
+
+    for (const phase of ['SHOWDOWN', 'MATCH_END'] as const) {
+      const revealedState: GameState = { ...active, phase };
+      const endCounts = getRemainingCountsForViewer(revealedState, viewerId);
+      // All 9 cards in play are subtracted -> 26 remain
+      expect(CARD_VALUES.reduce((acc, v) => acc + endCounts[v], 0)).toBe(26);
+      expect(endCounts[6]).toBe(DECK_COMPOSITION[6] - 1);
+      expect(endCounts[3]).toBe(DECK_COMPOSITION[3] - 1);
+      expect(endCounts[-1]).toBe(DECK_COMPOSITION[-1] - 1);
+      expect(endCounts[2]).toBe(DECK_COMPOSITION[2] - 2); // viewer's 2 + folded opp's private 2
+    }
+  });
 });

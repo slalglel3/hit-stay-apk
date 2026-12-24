@@ -1,7 +1,15 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { BarChart3, Settings, Trash2, X } from 'lucide-react';
-import type { Difficulty, MatchEndMode } from '../game/types';
+import type { Difficulty, MatchEndMode, ShowdownResult } from '../game/types';
 import type { AppSettings, PlayerStats } from '../storage/persistence';
+import { IconBox } from './IconBox';
+
+const REASON_SHORT: Record<ShowdownResult['reason'], string> = {
+  all_folded: '전원 폴드',
+  all_bust: '전원 버스트',
+  best_hand: '최고 합',
+  tie_split: '동점 분배',
+};
 
 interface StatsSettingsModalProps {
   open: boolean;
@@ -42,6 +50,12 @@ export function StatsSettingsModal({
     setTab(initialTab);
   }
 
+  useEffect(() => {
+    if (!open) {
+      setConfirmReset(false);
+    }
+  }, [open]);
+
   if (!open) return null;
 
   return (
@@ -58,18 +72,9 @@ export function StatsSettingsModal({
       <div className="modal-sheet" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
           <div className="modal-title">
-            <span
-              className="icon-box"
-              style={{
-                width: '20px',
-                height: '20px',
-                minWidth: '20px',
-                minHeight: '20px',
-                color: 'var(--gold-bright)',
-              }}
-            >
+            <IconBox size={20} color="var(--gold-bright)">
               {tab === 'stats' ? <BarChart3 size={18} /> : <Settings size={18} />}
-            </span>
+            </IconBox>
             <span>{tab === 'stats' ? '전적 통계' : '환경 설정'}</span>
           </div>
           <button
@@ -81,12 +86,9 @@ export function StatsSettingsModal({
             }}
             aria-label="닫기"
           >
-            <span
-              className="icon-box"
-              style={{ width: '18px', height: '18px', minWidth: '18px', minHeight: '18px' }}
-            >
+            <IconBox size={18}>
               <X size={18} />
-            </span>
+            </IconBox>
           </button>
         </div>
 
@@ -132,7 +134,7 @@ export function StatsSettingsModal({
                   </span>
                 </div>
                 <div className="prob-card">
-                  <span className="prob-label">최고 획득 팟</span>
+                  <span className="prob-label">최고 순수익</span>
                   <span className="prob-value tnum" style={{ color: 'var(--emerald)' }}>
                     {stats.bestSinglePot}
                   </span>
@@ -177,6 +179,48 @@ export function StatsSettingsModal({
                 })}
               </div>
 
+              {stats.recentLogs.length > 0 && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                  <span className="option-label">최근 라운드 기록</span>
+                  {[...stats.recentLogs]
+                    .reverse()
+                    .slice(0, 8)
+                    .map((entry, idx) => {
+                      const deltaStr =
+                        entry.humanDelta > 0 ? `+${entry.humanDelta}` : `${entry.humanDelta}`;
+                      const deltaColor =
+                        entry.humanDelta > 0
+                          ? 'var(--emerald)'
+                          : entry.humanDelta < 0
+                            ? 'var(--crimson)'
+                            : 'var(--text-muted)';
+                      return (
+                        <div
+                          key={`${idx}-${entry.roundNumber}-${entry.limit}-${entry.pot}`}
+                          className="setting-row"
+                          style={{ padding: '7px 10px' }}
+                        >
+                          <span style={{ fontSize: '11.5px', color: 'var(--text-secondary)' }}>
+                            <strong className="tnum" style={{ color: 'var(--text-main)' }}>
+                              R{entry.roundNumber}
+                            </strong>{' '}
+                            · {REASON_SHORT[entry.reason]} · 팟{' '}
+                            <span className="tnum" style={{ color: 'var(--stud-gold)' }}>
+                              {entry.pot}
+                            </span>
+                          </span>
+                          <span
+                            className="tnum"
+                            style={{ fontSize: '11.5px', fontWeight: 800, color: deltaColor }}
+                          >
+                            {deltaStr}칩
+                          </span>
+                        </div>
+                      );
+                    })}
+                </div>
+              )}
+
               {!confirmReset ? (
                 <button
                   type="button"
@@ -184,12 +228,9 @@ export function StatsSettingsModal({
                   style={{ minHeight: '40px', fontSize: '12.5px' }}
                   onClick={() => setConfirmReset(true)}
                 >
-                  <span
-                    className="icon-box"
-                    style={{ width: '15px', height: '15px', minWidth: '15px', minHeight: '15px' }}
-                  >
+                  <IconBox size={15}>
                     <Trash2 size={14} />
-                  </span>
+                  </IconBox>
                   <span>통계 초기화</span>
                 </button>
               ) : (
@@ -228,6 +269,7 @@ export function StatsSettingsModal({
                   className={`toggle-switch ${settings.soundEnabled ? 'on' : ''}`}
                   role="switch"
                   aria-checked={settings.soundEnabled}
+                  aria-label="효과음 켜기/끄기"
                   onClick={() =>
                     onUpdateSettings({ soundEnabled: !settings.soundEnabled })
                   }
@@ -246,6 +288,7 @@ export function StatsSettingsModal({
                   className={`toggle-switch ${settings.hapticsEnabled ? 'on' : ''}`}
                   role="switch"
                   aria-checked={settings.hapticsEnabled}
+                  aria-label="진동 햅틱 켜기/끄기"
                   onClick={() =>
                     onUpdateSettings({ hapticsEnabled: !settings.hapticsEnabled })
                   }
@@ -264,6 +307,7 @@ export function StatsSettingsModal({
                   className={`toggle-switch ${settings.showProbInCounter ? 'on' : ''}`}
                   role="switch"
                   aria-checked={settings.showProbInCounter}
+                  aria-label="카운터 확률 표시 켜기/끄기"
                   onClick={() =>
                     onUpdateSettings({ showProbInCounter: !settings.showProbInCounter })
                   }

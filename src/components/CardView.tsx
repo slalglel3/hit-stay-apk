@@ -20,9 +20,9 @@ const SIZE_MAP: Record<
   CardSize,
   { width: number; height: number; fontSize: number; cornerSize: number; qSize: number }
 > = {
-  xs: { width: 26, height: 36, fontSize: 12, cornerSize: 7, qSize: 13 },
-  sm: { width: 30, height: 42, fontSize: 14, cornerSize: 8, qSize: 15 },
-  md: { width: 46, height: 64, fontSize: 21, cornerSize: 9, qSize: 21 },
+  xs: { width: 26, height: 36, fontSize: 12, cornerSize: 8, qSize: 13 },
+  sm: { width: 32, height: 44, fontSize: 15, cornerSize: 9, qSize: 15 },
+  md: { width: 48, height: 66, fontSize: 21, cornerSize: 11, qSize: 21 },
   lg: { width: 62, height: 86, fontSize: 29, cornerSize: 11, qSize: 27 },
 };
 
@@ -137,9 +137,10 @@ export function CardView({
           className="card-corner-tl tnum"
           style={{
             top: showTopRibbon ? (size === 'lg' ? '15px' : '13px') : '4px',
-            left: '5px',
+            left: '4px',
             fontSize: `${dims.cornerSize}px`,
-            color: isMinus ? '#FF9A9A' : isHigh ? '#8B6914' : '#323A48',
+            fontWeight: 900,
+            color: isMinus ? '#FF9A9A' : isHigh ? '#8B6914' : '#1F2633',
           }}
         >
           {label}

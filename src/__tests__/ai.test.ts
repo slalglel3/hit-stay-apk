@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { chooseAiAction, chooseAiBetAction, chooseAiHitOrStay } from '../game/ai';
+import {
+  chooseAiAction,
+  chooseAiBetAction,
+  chooseAiHitOrStay,
+  estimateWinProbability,
+} from '../game/ai';
 import { createSeededRng } from '../game/deck';
 import { applyAction, createMatch } from '../game/engine';
 import { getBetBounds } from '../game/rules';
@@ -163,5 +168,55 @@ describe('AI difficulty & persona behavior', () => {
     };
     const act = chooseAiBetAction(state, base.players[1].id, createSeededRng(9));
     expect(act.type).toBe('BET_CHECK');
+  });
+
+  it('gives 0 win probability and always folds a mathematically dead hand in BETTING_2 (including aggressive & easy)', () => {
+    const difficulties: Difficulty[] = ['easy', 'normal', 'master'];
+    for (const difficulty of difficulties) {
+      const base = createMatch(
+        {
+          playerCount: 3,
+          startingChips: 30,
+          difficulty,
+          endMode: 'last_standing',
+          selectedPersonas: ['aggressive', 'cautious'],
+        },
+        createSeededRng(505),
+      );
+      const state: GameState = {
+        ...base,
+        phase: 'BETTING_2',
+        limit: 8,
+        pot: 50,
+        currentBet: 2,
+        activeTurnPlayerId: base.players[1].id,
+        players: [
+          {
+            ...base.players[0],
+            committedThisRound: 2,
+            stayed: true,
+            hand: [makeCard('p0-1', 4, true), makeCard('p0-2', 3, true), makeCard('p0-3', 1, true)], // revealed 8, 0% bust
+          },
+          {
+            ...base.players[1],
+            persona: 'aggressive',
+            committedThisRound: 1, // toCall = 1 -> potOdds = 1/51 ≈ 0.0196 (< 0.06!)
+            stayed: true,
+            hand: [makeCard('p1-1', 7, true), makeCard('p1-2', 5, false), makeCard('p1-3', 1, false)], // sum = 13 (busted)
+          },
+          {
+            ...base.players[2],
+            folded: true,
+            hand: [makeCard('p2-1', 2, true), makeCard('p2-2', 1, false), makeCard('p2-3', 1, false)],
+          },
+        ],
+      };
+
+      expect(estimateWinProbability(state, base.players[1].id, difficulty)).toBe(0);
+      for (let seed = 0; seed < 30; seed++) {
+        const act = chooseAiBetAction(state, base.players[1].id, createSeededRng(seed + 1));
+        expect(act.type).toBe('BET_FOLD');
+      }
+    }
   });
 });

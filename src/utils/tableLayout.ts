@@ -70,8 +70,43 @@ export function getSeatLayout(opponentCount: number): SeatLayoutSpec[] {
 }
 
 /**
+ * Returns the concise display name before any parenthetical persona tag
+ * (e.g. '여우(블러프)' -> '여우') for narrow mobile seats.
+ */
+export function getShortSeatName(name: string): string {
+  const trimmed = name.trim();
+  if (!trimmed) return '';
+  const parenIdx = trimmed.indexOf('(');
+  return (parenIdx > 0 ? trimmed.slice(0, parenIdx) : trimmed).trim();
+}
+
+/**
+ * Splits opponent cards into rows of at most maxPerRow (default 3)
+ * so 4–6 HIT cards render cleanly as [3,1] / [3,2] / [3,3] with every number legible.
+ */
+export function getOpponentCardRows<T>(cards: readonly T[], maxPerRow = 3): T[][] {
+  if (cards.length === 0) return [];
+  const step = Math.max(1, Math.floor(maxPerRow));
+  const rows: T[][] = [];
+  for (let i = 0; i < cards.length; i += step) {
+    rows.push(cards.slice(i, i + step));
+  }
+  return rows;
+}
+
+/**
+ * Selects player CardView size tier to balance legibility and narrow-viewport fit.
+ */
+export function getPlayerCardSize(cardCount: number): 'lg' | 'md' | 'sm' {
+  if (cardCount <= 3) return 'lg';
+  if (cardCount <= 5) return 'md';
+  return 'sm';
+}
+
+/**
  * Computes symmetric fan rotation, vertical arc drop, and overlap marginLeft
- * for the player's hand so cards never overflow narrow 360px viewports.
+ * for the player's hand. Negative marginLeft is clamped >= -10px so '-1' body
+ * numbers and '역전' markers stay clearly readable at 5–6+ cards.
  */
 export function getFanTransform(
   index: number,
@@ -114,15 +149,9 @@ export function getFanTransform(
     } else if (total === 4) {
       marginLeft = -6;
     } else if (total === 5) {
-      marginLeft = -14;
-    } else if (total === 6) {
-      marginLeft = -20;
+      marginLeft = -8;
     } else {
-      // Keep total rendered row width <= 280px assuming md card width ~52px
-      const cardW = 52;
-      const maxRowW = 280;
-      const neededStep = (maxRowW - cardW) / (total - 1);
-      marginLeft = Math.max(-36, Math.min(-20, Math.floor(neededStep - cardW)));
+      marginLeft = -10;
     }
   }
 

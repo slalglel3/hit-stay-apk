@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { Coins, Sparkles } from 'lucide-react';
+import { Sparkles } from 'lucide-react';
 import { getPlayerAvatarUrl } from '../assets/avatars';
 import type { PlayerState, RoundPhase } from '../game/types';
-import { getFanTransform } from '../utils/tableLayout';
+import { getFanTransform, getPlayerCardSize } from '../utils/tableLayout';
 import { CardView } from './CardView';
 import { ChipStackView } from './ChipStackView';
+import { IconBox } from './IconBox';
 
 interface PlayerHandProps {
   player: PlayerState;
@@ -39,11 +40,12 @@ export function PlayerHand({
   const avatarUrl = getPlayerAvatarUrl(player);
   const sum = player.hand.reduce((acc, c) => acc + c.value, 0);
   const diff = sum - limit;
-  const isChooseReveal = phase === 'CHOOSE_REVEAL' && isTurn && !player.folded;
+  const isChooseReveal =
+    phase === 'CHOOSE_REVEAL' && isTurn && !player.folded && !player.eliminated;
   const shownChips = displayChips ?? player.chips;
 
   let deltaClass = 'safe';
-  let statusText = `${diff} 여유`;
+  let statusText = `${Math.abs(diff)} 여유`;
   if (diff === 0) {
     deltaClass = 'exact';
     statusText = '정확!';
@@ -52,14 +54,15 @@ export function PlayerHand({
     statusText = `+${diff} 버스트`;
   }
 
-  const cardSize = player.hand.length >= 4 ? 'md' : 'lg';
+  const cardSize = getPlayerCardSize(player.hand.length);
 
   const zoneClasses = [
     'player-zone',
-    isTurn ? 'is-turn' : '',
+    isTurn && !player.eliminated ? 'is-turn' : '',
     isChooseReveal ? 'is-reveal-prompt' : '',
     isRoundWinner ? 'is-winner-glow' : '',
     isCalmWinner && !isRoundWinner ? 'is-winner-calm' : '',
+    player.eliminated ? 'is-eliminated-zone' : '',
   ]
     .filter(Boolean)
     .join(' ');
@@ -81,52 +84,56 @@ export function PlayerHand({
 
       {isBonusWinner && (
         <div className="bonus-spark-badge player-bonus tnum">
-          <span
-            className="icon-box"
-            style={{ width: '10px', height: '10px', minWidth: '10px', minHeight: '10px' }}
-          >
+          <IconBox size={10}>
             <Sparkles size={9} />
-          </span>
+          </IconBox>
           <span>+1 선 보너스</span>
         </div>
       )}
 
-      {/* Fan Cards Area — overflow: visible so selected lift, reveal ribbon & rotated corners never clip */}
-      <div className="player-hand-cards">
-        {player.hand.map((card, idx) => {
-          const isSelected = isChooseReveal && selectedCardId === card.id;
-          const fan = getFanTransform(idx, player.hand.length, isChooseReveal);
-          const liftY = isSelected ? -14 : fan.translateY;
-          const scale = isSelected ? 1.06 : 1;
-          const rot = isSelected ? fan.rotateDeg * 0.35 : fan.rotateDeg;
+      {/* Fan Cards Area — overflow: visible so lifted/rotated cards never clip */}
+      {player.eliminated ? (
+        <div className="player-spectate-banner">
+          <span className="status-badge out">OUT</span>
+          <span>관전 중 · 남은 AI 승부를 지켜보거나 결과를 즉시 확인할 수 있습니다</span>
+        </div>
+      ) : (
+        <div className="player-hand-cards">
+          {player.hand.map((card, idx) => {
+            const isSelected = isChooseReveal && selectedCardId === card.id;
+            const fan = getFanTransform(idx, player.hand.length, isChooseReveal);
+            const liftY = isSelected ? -14 : fan.translateY;
+            const scale = isSelected ? 1.06 : 1;
+            const rot = isSelected ? fan.rotateDeg * 0.35 : fan.rotateDeg;
 
-          return (
-            <CardView
-              key={card.id}
-              card={card}
-              size={cardSize}
-              selectable={isChooseReveal}
-              selected={isSelected}
-              showRevealRibbon
-              showHitMarker
-              dimmed={player.folded}
-              fanStyle={{
-                transform: `translateY(${liftY}px) rotate(${rot}deg) scale(${scale})`,
-                marginLeft: idx === 0 ? '0px' : `${fan.marginLeft}px`,
-                zIndex: isSelected ? 30 : idx + 1,
-                transformOrigin: 'center bottom',
-              }}
-              onClick={() => onSelectCard(card.id)}
-            />
-          );
-        })}
-      </div>
+            return (
+              <CardView
+                key={card.id}
+                card={card}
+                size={cardSize}
+                selectable={isChooseReveal}
+                selected={isSelected}
+                showRevealRibbon
+                showHitMarker
+                dimmed={player.folded}
+                fanStyle={{
+                  transform: `translateY(${liftY}px) rotate(${rot}deg) scale(${scale})`,
+                  marginLeft: idx === 0 ? '0px' : `${fan.marginLeft}px`,
+                  zIndex: isSelected ? 30 : idx + 1,
+                  transformOrigin: 'center bottom',
+                }}
+                onClick={() => onSelectCard(card.id)}
+              />
+            );
+          })}
+        </div>
+      )}
 
       {/* Unified YOU Profile + Chips + Single Sum/Status Pill */}
       <div className="player-hud-bar">
         <div className="player-id-group">
           <div
-            className={`seat-avatar-ring ${isTurn ? 'is-turn' : ''}`}
+            className={`seat-avatar-ring ${isTurn && !player.eliminated ? 'is-turn' : ''}`}
             style={{
               width: '34px',
               height: '34px',
@@ -153,7 +160,7 @@ export function PlayerHand({
                 YOU
               </span>
             )}
-            {isDealer && (
+            {isDealer && !player.eliminated && (
               <span className="seat-dealer-badge" title="선 플레이어">
                 선
               </span>
@@ -162,31 +169,29 @@ export function PlayerHand({
 
           <div className="player-chips-col tnum">
             <span className="player-chips-val">
-              <ChipStackView amount={shownChips} size="xs" maxStacks={2} />
-              <span
-                className="icon-box"
-                style={{
-                  width: '12px',
-                  height: '12px',
-                  minWidth: '12px',
-                  minHeight: '12px',
-                  marginLeft: '1px',
-                }}
-              >
-                <Coins size={11} />
-              </span>
+              {!player.eliminated && shownChips > 0 && (
+                <ChipStackView amount={shownChips} size="xs" maxStacks={2} />
+              )}
               <span>보유 {shownChips}</span>
             </span>
-            <span className="player-commit-sub">투입 {player.committedThisRound}</span>
+            {!player.eliminated && (
+              <span className="player-commit-sub">투입 {player.committedThisRound}</span>
+            )}
           </div>
         </div>
 
         <div className="player-right-pills">
-          <span className={`delta-pill tnum ${deltaClass}`}>
-            합 {sum} / {limit} · {statusText}
-          </span>
-          {player.folded && <span className="status-badge fold">FOLD</span>}
-          {!player.folded && player.stayed && <span className="status-badge stay">STAY</span>}
+          {player.eliminated ? (
+            <span className="status-badge out">관전 중</span>
+          ) : (
+            <>
+              <span className={`delta-pill tnum ${deltaClass}`}>
+                합 {sum} / {limit} · {statusText}
+              </span>
+              {player.folded && <span className="status-badge fold">FOLD</span>}
+              {!player.folded && player.stayed && <span className="status-badge stay">STAY</span>}
+            </>
+          )}
         </div>
       </div>
     </section>

@@ -110,21 +110,9 @@ export function ChipStackView({
   const safeAmount = Number.isFinite(amount) ? Math.max(0, Math.floor(amount)) : 0;
 
   const reservedHeight = dims.chip + (MAX_VISUAL_PER_COL - 1) * dims.stepY;
-  const minReservedWidth = dims.chip;
 
   if (safeAmount === 0) {
-    return (
-      <div
-        className={`chip-stack-view ${className}`}
-        style={{
-          visibility: 'hidden',
-          height: `${reservedHeight}px`,
-          minWidth: `${minReservedWidth}px`,
-          minHeight: `${reservedHeight}px`,
-        }}
-        aria-hidden="true"
-      />
-    );
+    return null;
   }
 
   const { d10, d5, d1 } = decomposeChipAmount(safeAmount);

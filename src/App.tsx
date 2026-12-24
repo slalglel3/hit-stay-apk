@@ -1,6 +1,6 @@
 import { useEffect, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { ArrowLeft, BarChart3, Home, ScrollText, Settings, X } from 'lucide-react';
-import { getActivePlayers, getBetBounds } from './game/rules';
+import { getBetBounds, getRoundBetCap } from './game/rules';
 import { useGameController } from './hooks/useGameController';
 import { ActionBar } from './components/ActionBar';
 import { CasinoTable } from './components/CasinoTable';
@@ -15,6 +15,7 @@ import { RulesModal } from './components/RulesModal';
 import { ShowdownOverlay } from './components/ShowdownOverlay';
 import { StatsSettingsModal } from './components/StatsSettingsModal';
 import { VictoryVfxLayer } from './components/VictoryVfxLayer';
+import { IconBox } from './components/IconBox';
 
 export function App() {
   const ctrl = useGameController();
@@ -43,6 +44,7 @@ export function App() {
     humanHit,
     humanStay,
     nextRound,
+    fastForwardToMatchEnd,
     isAiThinking,
     exitToast,
     vfx,
@@ -50,13 +52,14 @@ export function App() {
 
   const [selectedRevealCardId, setSelectedRevealCardId] = useState<string | null>(null);
   const [visibleToastSeq, setVisibleToastSeq] = useState<number | null>(null);
+  const [raiseOpen, setRaiseOpen] = useState<boolean>(false);
 
   // Reset reveal card selection whenever round or phase changes
   useEffect(() => {
     setSelectedRevealCardId(null);
   }, [state?.roundNumber, state?.phase]);
 
-  // Brief per-seat action toast display
+  // Brief per-seat or system action toast display
   const lastToastSeq = state?.lastActionToast?.seq ?? null;
   useEffect(() => {
     if (lastToastSeq === null) {
@@ -66,7 +69,7 @@ export function App() {
     setVisibleToastSeq(lastToastSeq);
     const id = setTimeout(() => {
       setVisibleToastSeq((curr) => (curr === lastToastSeq ? null : curr));
-    }, 1600);
+    }, 1800);
     return () => clearTimeout(id);
   }, [lastToastSeq]);
 
@@ -90,13 +93,7 @@ export function App() {
       ? getBetBounds(state, human.id)
       : null;
 
-  const roundBetCap = state
-    ? (() => {
-        const active = getActivePlayers(state);
-        if (active.length === 0) return state.currentBet;
-        return Math.min(...active.map((p) => p.committedThisRound + p.chips));
-      })()
-    : 0;
+  const roundBetCap = state ? getRoundBetCap(state) : 0;
 
   const selectedRevealCard =
     human && selectedRevealCardId
@@ -111,7 +108,9 @@ export function App() {
 
   const handleSelectCard = (cardId: string) => {
     if (!state || !human) return;
-    if (state.phase !== 'CHOOSE_REVEAL' || !isHumanTurn || human.folded) return;
+    if (state.phase !== 'CHOOSE_REVEAL' || !isHumanTurn || human.folded || human.eliminated) {
+      return;
+    }
     setSelectedRevealCardId((curr) => (curr === cardId ? null : cardId));
   };
 
@@ -122,6 +121,7 @@ export function App() {
       startingChips: state.config.startingChips,
       difficulty: state.config.difficulty,
       endMode: state.config.endMode,
+      selectedPersonas: state.config.selectedPersonas,
     });
   };
 
@@ -140,9 +140,22 @@ export function App() {
     return null;
   };
 
-  // ONLY intercept taps during payout/celebrating showdown stages when no modal/drawer is open
+  const systemToastText =
+    state?.lastActionToast &&
+    visibleToastSeq === state.lastActionToast.seq &&
+    state.lastActionToast.playerId === 'system'
+      ? state.lastActionToast.text
+      : null;
+
+  // Allow header, modals, and drawers to receive taps immediately even during showdown VFX
   const handleSkipCapture = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (!vfx.isSkippable || activeModal !== null || counterOpen) return;
+    const target = e.target as HTMLElement | null;
+    if (
+      target?.closest('.game-header, .modal-sheet, .overlay-backdrop, .drawer-sheet')
+    ) {
+      return;
+    }
     e.stopPropagation();
     e.preventDefault();
     vfx.skipActiveSequence();
@@ -174,7 +187,10 @@ export function App() {
           onOpenSettings={() => setActiveModal('settings')}
         />
       ) : (
-        <div className="app-shell safe-container table-felt-bg">
+        <div
+          className="app-shell safe-container table-felt-bg"
+          data-raise-open={raiseOpen ? 'true' : 'false'}
+        >
           {/* Top Slim Header */}
           <header className="game-header">
             <div className="header-info">
@@ -184,12 +200,9 @@ export function App() {
                 onClick={() => setActiveModal('exit_confirm')}
                 aria-label="홈으로 돌아가기"
               >
-                <span
-                  className="icon-box"
-                  style={{ width: '16px', height: '16px', minWidth: '16px', minHeight: '16px' }}
-                >
+                <IconBox size={16}>
                   <ArrowLeft size={16} />
-                </span>
+                </IconBox>
               </button>
 
               <div className="header-round-pill tnum">
@@ -208,12 +221,9 @@ export function App() {
                 onClick={() => setCounterOpen((v) => !v)}
                 aria-label="카드 카운터"
               >
-                <span
-                  className="icon-box"
-                  style={{ width: '14px', height: '14px', minWidth: '14px', minHeight: '14px' }}
-                >
+                <IconBox size={14}>
                   <BarChart3 size={14} />
-                </span>
+                </IconBox>
                 <span>카운터</span>
               </button>
 
@@ -223,12 +233,9 @@ export function App() {
                 onClick={() => setActiveModal('log')}
                 aria-label="라운드 로그"
               >
-                <span
-                  className="icon-box"
-                  style={{ width: '14px', height: '14px', minWidth: '14px', minHeight: '14px' }}
-                >
+                <IconBox size={14}>
                   <ScrollText size={14} />
-                </span>
+                </IconBox>
               </button>
 
               <button
@@ -237,15 +244,19 @@ export function App() {
                 onClick={() => setActiveModal('settings')}
                 aria-label="설정"
               >
-                <span
-                  className="icon-box"
-                  style={{ width: '14px', height: '14px', minWidth: '14px', minHeight: '14px' }}
-                >
+                <IconBox size={14}>
                   <Settings size={14} />
-                </span>
+                </IconBox>
               </button>
             </div>
           </header>
+
+          {/* System Round-Start Banner Toast (never attached to AI seat) */}
+          {systemToastText && (
+            <div className="system-round-toast tnum" role="status" aria-live="polite">
+              {systemToastText}
+            </div>
+          )}
 
           {/* Main Portrait Table */}
           <main className="game-table">
@@ -304,11 +315,13 @@ export function App() {
             {/* Bevel Metal/Gold Thumb-Zone Console */}
             <ActionBar
               phase={state.phase}
+              pot={state.pot}
               isHumanTurn={isHumanTurn}
               isAiThinking={isAiThinking}
               thinkingName={activePlayer && !activePlayer.isHuman ? activePlayer.name : undefined}
               humanFolded={human.folded}
               humanStayed={human.stayed}
+              humanEliminated={human.eliminated}
               deckRemaining={state.deck.length}
               betBounds={betBounds}
               selectedRevealCardId={selectedRevealCardId}
@@ -321,6 +334,8 @@ export function App() {
               onHit={humanHit}
               onStay={humanStay}
               onOpenShowdown={() => setShowdownVisible(true)}
+              onFastForward={fastForwardToMatchEnd}
+              onRaiseOpenChange={setRaiseOpen}
             />
           </main>
 
@@ -345,8 +360,10 @@ export function App() {
           <ShowdownOverlay
             open={showdownVisible}
             state={state}
+            humanEliminated={human.eliminated}
             onClose={() => setShowdownVisible(false)}
             onNextRound={nextRound}
+            onFastForward={fastForwardToMatchEnd}
             onRematch={handleRematch}
             onReturnHome={returnHome}
           />
@@ -400,18 +417,9 @@ export function App() {
           >
             <div className="modal-header">
               <div className="modal-title">
-                <span
-                  className="icon-box"
-                  style={{
-                    width: '18px',
-                    height: '18px',
-                    minWidth: '18px',
-                    minHeight: '18px',
-                    color: 'var(--gold-bright)',
-                  }}
-                >
+                <IconBox size={18} color="var(--gold-bright)">
                   <Home size={17} />
-                </span>
+                </IconBox>
                 <span>홈으로 돌아가기</span>
               </div>
               <button
@@ -420,12 +428,9 @@ export function App() {
                 onClick={() => setActiveModal(null)}
                 aria-label="닫기"
               >
-                <span
-                  className="icon-box"
-                  style={{ width: '16px', height: '16px', minWidth: '16px', minHeight: '16px' }}
-                >
+                <IconBox size={16}>
                   <X size={16} />
-                </span>
+                </IconBox>
               </button>
             </div>
             <div className="modal-content">

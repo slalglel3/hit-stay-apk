@@ -1,0 +1,188 @@
+/* ==========================================================================
+   HIT, STAY v2.0.0 — Emerald/Walnut/Gold Noir Design System & Mobile Base CSS
+   - 100% offline, zero external fonts/CDNs
+   - Viewport lock, overscroll/zoom/selection guards, safe areas
+   - Android WebView-safe rendering: NO opacity:0 card entrance, NO backdrop-filter in table
+   - prefers-reduced-motion: animation:none / transition:none
+   ========================================================================== */
+
+/* 1. Design Tokens */
+:root {
+  --bg-void: #080A0F;
+  --bg-felt: #0F3B2E;
+  --bg-felt-deep: #09241B;
+  --bg-surface: #151A24;
+  --bg-elevated: #202736;
+  --bg-card: #141923;
+  --bg-card-front: #F5F2EA;
+  --bg-card-minus: #2B1318;
+
+  /* v2 Emerald / Walnut / Gold Stud Tokens */
+  --felt-bright: #14533F;
+  --felt-mid: #0F3B2E;
+  --felt-dark: #09241B;
+  --walnut-rim: #3E2618;
+  --stud-gold: #F3D179;
+
+  --border-subtle: rgba(255, 255, 255, 0.09);
+  --border-strong: rgba(255, 255, 255, 0.17);
+
+  --gold: #D4AF37;
+  --gold-bright: #F3D179;
+  --gold-dim: rgba(212, 175, 55, 0.22);
+  --gold-glow: rgba(212, 175, 55, 0.38);
+
+  --crimson: #E05252;
+  --crimson-bright: #FF6B6B;
+  --crimson-dim: rgba(224, 82, 82, 0.2);
+  --crimson-border: rgba(224, 82, 82, 0.55);
+
+  --emerald: #34C78A;
+  --emerald-bright: #3CE6A0;
+  --emerald-dim: rgba(52, 199, 138, 0.18);
+  --emerald-border: rgba(52, 199, 138, 0.5);
+
+  --cyan: #4DC4E6;
+  --cyan-dim: rgba(77, 196, 230, 0.18);
+
+  --text-main: #F3F5F8;
+  --text-secondary: #C6CDD9;
+  --text-muted: #8C96A8;
+  --text-dark: #141821;
+
+  --radius-xs: 6px;
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 18px;
+  --radius-xl: 22px;
+  --radius-pill: 999px;
+
+  --shadow-card: 0 5px 14px rgba(0, 0, 0, 0.48), 0 1px 0 rgba(255, 255, 255, 0.12) inset;
+  --shadow-panel: 0 10px 28px rgba(0, 0, 0, 0.55);
+  --shadow-gold: 0 0 18px rgba(212, 175, 55, 0.28);
+  --shadow-modal: 0 24px 64px rgba(0, 0, 0, 0.78);
+}
+
+/* 2. Global Reset & Box Sizing */
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+/* 3. Viewport Lock & Touch Guards (mobile-base.css) */
+html, body {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  overscroll-behavior: none;
+  -webkit-overscroll-behavior: none;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  background: var(--bg-void);
+  color: var(--text-main);
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Noto Sans KR', 'Apple SD Gothic Neo', sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+#root {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  background:
+    radial-gradient(ellipse 90% 55% at 50% 35%, #12211C 0%, #0B1211 48%, #07090D 100%);
+}
+
+/* 4. Safe Area & Scroll Helpers */
+.safe-container {
+  padding-top: max(env(safe-area-inset-top, 0px), 10px);
+  padding-bottom: max(env(safe-area-inset-bottom, 0px), 10px);
+  padding-left: max(env(safe-area-inset-left, 0px), 8px);
+  padding-right: max(env(safe-area-inset-right, 0px), 8px);
+}
+
+.modal-body-scroll {
+  min-height: 0;
+  flex: 1 1 0%;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(212, 175, 55, 0.35) transparent;
+}
+
+.modal-body-scroll::-webkit-scrollbar {
+  width: 5px;
+}
+
+.modal-body-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.modal-body-scroll::-webkit-scrollbar-thumb {
+  background: rgba(212, 175, 55, 0.35);
+  border-radius: 999px;
+}
+
+/* 5. Button Reset & Tactile Feedback */
+button {
+  cursor: pointer;
+  border: none;
+  background: none;
+  font-family: inherit;
+  color: inherit;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.1s ease, background-color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease, box-shadow 0.15s ease;
+}
+
+button:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+button:disabled {
+  opacity: 0.44;
+  cursor: not-allowed;
+}
+
+/* 6. Tabular Numeric Utility */
+.tnum {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+
+/* 7. Anti-Explosion SVG/Icon Box */
+.icon-box {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+/* 8. Subtle Dark Lounge Backdrop */
+.table-felt-bg {
+  position: relative;
+  background:
+    radial-gradient(ellipse 88% 58% at 50% 38%, rgba(20, 83, 63, 0.24) 0%, rgba(11, 18, 17, 0.85) 56%, #07090D 100%);
+}
+
+
+.icon-12 { width: 12px; height: 12px; min-width: 12px; min-height: 12px; }
+.icon-14 { width: 14px; height: 14px; min-width: 14px; min-height: 14px; }
+.icon-16 { width: 16px; height: 16px; min-width: 16px; min-height: 16px; }
+.icon-18 { width: 18px; height: 18px; min-width: 18px; min-height: 18px; }

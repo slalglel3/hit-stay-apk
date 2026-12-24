@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { BarChart3, BookOpen, Play, RotateCcw, Settings } from 'lucide-react';
 import type { Difficulty, MatchConfig, MatchEndMode } from '../game/types';
 import type { AppSettings } from '../storage/persistence';
+import { IconBox } from './IconBox';
 
 interface HomeScreenProps {
   hasSavedMatch: boolean;
@@ -35,6 +36,22 @@ export function HomeScreen({
   const [startingChips, setStartingChips] = useState<15 | 30 | 50>(settings.defaultChips);
   const [difficulty, setDifficulty] = useState<Difficulty>(settings.defaultDifficulty);
   const [endMode, setEndMode] = useState<MatchEndMode>(settings.defaultEndMode);
+
+  useEffect(() => {
+    setPlayerCount(settings.defaultPlayerCount);
+  }, [settings.defaultPlayerCount]);
+
+  useEffect(() => {
+    setStartingChips(settings.defaultChips);
+  }, [settings.defaultChips]);
+
+  useEffect(() => {
+    setDifficulty(settings.defaultDifficulty);
+  }, [settings.defaultDifficulty]);
+
+  useEffect(() => {
+    setEndMode(settings.defaultEndMode);
+  }, [settings.defaultEndMode]);
 
   const handleStart = () => {
     onStartNewMatch({
@@ -192,52 +209,37 @@ export function HomeScreen({
       <div className="home-cta-stack">
         {hasSavedMatch && (
           <button type="button" className="act-btn emerald" onClick={onContinueMatch}>
-            <span
-              className="icon-box"
-              style={{ width: '16px', height: '16px', minWidth: '16px', minHeight: '16px' }}
-            >
+            <IconBox size={16}>
               <RotateCcw size={16} />
-            </span>
+            </IconBox>
             <span>이어하기</span>
           </button>
         )}
 
         <button type="button" className="act-btn gold" onClick={handleStart}>
-          <span
-            className="icon-box"
-            style={{ width: '16px', height: '16px', minWidth: '16px', minHeight: '16px' }}
-          >
+          <IconBox size={16}>
             <Play size={16} fill="currentColor" />
-          </span>
+          </IconBox>
           <span>게임 시작</span>
         </button>
 
         <div className="home-utils">
           <button type="button" className="util-btn" onClick={onOpenRules}>
-            <span
-              className="icon-box"
-              style={{ width: '15px', height: '15px', minWidth: '15px', minHeight: '15px' }}
-            >
+            <IconBox size={15}>
               <BookOpen size={14} />
-            </span>
+            </IconBox>
             <span>규칙</span>
           </button>
           <button type="button" className="util-btn" onClick={onOpenStats}>
-            <span
-              className="icon-box"
-              style={{ width: '15px', height: '15px', minWidth: '15px', minHeight: '15px' }}
-            >
+            <IconBox size={15}>
               <BarChart3 size={14} />
-            </span>
+            </IconBox>
             <span>통계</span>
           </button>
           <button type="button" className="util-btn" onClick={onOpenSettings}>
-            <span
-              className="icon-box"
-              style={{ width: '15px', height: '15px', minWidth: '15px', minHeight: '15px' }}
-            >
+            <IconBox size={15}>
               <Settings size={14} />
-            </span>
+            </IconBox>
             <span>설정</span>
           </button>
         </div>

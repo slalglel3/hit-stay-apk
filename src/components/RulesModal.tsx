@@ -1,6 +1,7 @@
 import { BookOpen, X } from 'lucide-react';
 import { DECK_COMPOSITION } from '../game/deck';
 import type { CardValue } from '../game/types';
+import { IconBox } from './IconBox';
 
 interface RulesModalProps {
   open: boolean;
@@ -31,18 +32,9 @@ export function RulesModal({ open, onClose }: RulesModalProps) {
       <div className="modal-sheet" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
           <div className="modal-title">
-            <span
-              className="icon-box"
-              style={{
-                width: '20px',
-                height: '20px',
-                minWidth: '20px',
-                minHeight: '20px',
-                color: 'var(--gold-bright)',
-              }}
-            >
+            <IconBox size={20} color="var(--gold-bright)">
               <BookOpen size={18} />
-            </span>
+            </IconBox>
             <span>규칙 요약</span>
           </div>
           <button
@@ -51,12 +43,9 @@ export function RulesModal({ open, onClose }: RulesModalProps) {
             onClick={onClose}
             aria-label="닫기"
           >
-            <span
-              className="icon-box"
-              style={{ width: '18px', height: '18px', minWidth: '18px', minHeight: '18px' }}
-            >
+            <IconBox size={18}>
               <X size={18} />
-            </span>
+            </IconBox>
           </button>
         </div>
 
@@ -147,6 +136,9 @@ export function RulesModal({ open, onClose }: RulesModalProps) {
                 </li>
                 <li>
                   • <strong style={{ color: 'var(--text-main)' }}>베팅 상한 (Cap)</strong>: 사이드 팟 없이 미포기 인원 중 최저 스택 기준으로 이번 라운드 총 투입 상한을 제한합니다.
+                </li>
+                <li>
+                  • <strong style={{ color: 'var(--text-main)' }}>최소 레이즈 단위</strong>: +1칩 (상한 Cap 이내).
                 </li>
                 <li>
                   • <strong style={{ color: 'var(--text-main)' }}>승리 우선순위</strong>: ① 전원 폴드 독식 → ② 버스트 제외 한계 이하 최고 합 → ③ 합 동점 시 보유 카드 장수가 많은 쪽 승리.

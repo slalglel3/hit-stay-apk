@@ -57,11 +57,18 @@ export function estimateWinProbability(
     if (difficulty === 'easy') {
       // Easy AI uses coarse visible-sum heuristic (ignores exact deck counting)
       const hiddenCount = opp.hand.filter((c) => !c.revealed).length;
-      const mean = getVisibleSum(opp.hand) + hiddenCount * 2.0;
-      oppStd = Math.max(1.2, hiddenCount * 1.4);
-      const nonBustP = normalCdfApprox((state.limit + 0.5 - mean) / oppStd);
-      oppBustProb = clamp(1 - nonBustP, 0.05, 0.85);
-      oppNonBustMean = Math.min(state.limit, mean);
+      if (hiddenCount === 0) {
+        const exact = getVisibleSum(opp.hand);
+        oppBustProb = isBust(exact, state.limit) ? 1 : 0;
+        oppNonBustMean = oppBustProb === 1 ? 0 : exact;
+        oppStd = 0.6;
+      } else {
+        const mean = getVisibleSum(opp.hand) + hiddenCount * 2.0;
+        oppStd = Math.max(1.2, hiddenCount * 1.4);
+        const nonBustP = normalCdfApprox((state.limit + 0.5 - mean) / oppStd);
+        oppBustProb = clamp(1 - nonBustP, 0.05, 0.85);
+        oppNonBustMean = Math.min(state.limit, mean);
+      }
     } else if (difficulty === 'normal') {
       // Normal AI uses remaining-deck distribution mean & stdDev
       const dist = estimateOpponentSumDistribution(state, playerId, opp.id);
@@ -76,12 +83,8 @@ export function estimateWinProbability(
       oppStd = Math.max(0.6, dist.stdDev);
 
       // In BETTING_2 / HIT_STAY, an opponent who stayed is less likely to be sitting on a terrible low hand
-      if (opp.stayed && opp.hand.length >= 3 && oppBustProb < 0.85) {
+      if (opp.stayed && opp.hand.length >= 3 && oppBustProb > 0 && oppBustProb < 0.85) {
         oppNonBustMean = Math.min(state.limit, oppNonBustMean + 0.45);
-      }
-      // Opponent who hit extra cards probably wasn't busted before hitting (or chased -1)
-      if (opp.hand.length >= 4 && state.phase === 'BETTING_2') {
-        oppBustProb = clamp(oppBustProb * 0.9, 0, 1);
       }
     }
 
@@ -98,9 +101,11 @@ export function estimateWinProbability(
   }
 
   if (myBust) {
-    // If busted, only win share is via all-bust split
+    // If no opponent can possibly bust, dead hand has strictly 0% win probability.
+    if (allOppBustProb <= 0) return 0;
+    // Otherwise, only win share is via all-bust split
     const splitShare = 1 / (opponents.length + 1);
-    return clamp(allOppBustProb * splitShare, 0.01, 0.5);
+    return clamp(allOppBustProb * splitShare, 0, 0.5);
   }
 
   return clamp(winAllProb, 0.02, 0.98);
@@ -354,6 +359,14 @@ export function chooseAiBetAction(
 
   const roll = clampUnit(rng);
   const activeCount = getActivePlayers(state).length;
+  const isDeadHand = isBetting2 && busted && winProbBase <= 0;
+
+  // Never bluff-raise or call a mathematically dead 0% hand in BETTING_2
+  if (isDeadHand) {
+    if (bounds.canCheck) return { type: 'BET_CHECK', playerId };
+    if (bounds.canFold) return { type: 'BET_FOLD', playerId };
+    return safeFallbackBet(state, playerId);
+  }
 
   // Consider raising
   if (bounds.canRaise) {

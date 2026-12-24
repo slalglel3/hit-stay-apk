@@ -263,7 +263,9 @@ export function CenterHub({
           </div>
           <span className="felt-pot-pill tnum">POT {pot}</span>
           <span className={`felt-bet-meta tnum ${isBetting ? 'is-active' : ''}`}>
-            베팅 {currentBet} · Cap {roundBetCap}
+            {roundBetCap < currentBet
+              ? `베팅 ${currentBet} · 올인 제한`
+              : `베팅 ${currentBet} · Cap ${roundBetCap}`}
           </span>
         </div>
       </div>

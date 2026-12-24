@@ -57,6 +57,12 @@ export function isBust(sum: number, limit: number): boolean {
   return sum > limit;
 }
 
+export function getRoundBetCap(state: GameState): number {
+  const active = getActivePlayers(state);
+  if (active.length === 0) return state.currentBet;
+  return Math.min(...active.map((p) => p.committedThisRound + p.chips));
+}
+
 export function getBetBounds(state: GameState, playerId: string): BetBounds {
   const player = state.players.find((p) => p.id === playerId);
   if (!player || player.eliminated || player.folded) {
@@ -73,11 +79,7 @@ export function getBetBounds(state: GameState, playerId: string): BetBounds {
     };
   }
 
-  const active = getActivePlayers(state);
-  const roundBetCap =
-    active.length > 0
-      ? Math.min(...active.map((p) => p.committedThisRound + p.chips))
-      : state.currentBet;
+  const roundBetCap = getRoundBetCap(state);
 
   const rawToCall = Math.max(0, state.currentBet - player.committedThisRound);
   // If player is already all-in with 0 chips (e.g., short-stacked ante), allow check without deadlocking.
@@ -99,7 +101,7 @@ export function getBetBounds(state: GameState, playerId: string): BetBounds {
     canRaise,
     minRaiseTo,
     maxRaiseTo,
-    canFold: true,
+    canFold: toCall > 0,
   };
 }
 

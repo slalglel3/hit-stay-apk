@@ -12,6 +12,7 @@ import {
   getBetBounds,
   getHandSum,
   getOrderedSeatIdsFrom,
+  getRoundBetCap,
   resolveShowdown,
 } from '../game/rules';
 import { CARD_VALUES, type Card, type CardValue, type GameState } from '../game/types';
@@ -101,18 +102,38 @@ describe('rules & ante', () => {
     const next = startRound(prepared, createSeededRng(8));
     expect(next.roundNumber).toBe(11);
     expect(next.ante).toBe(2);
+    expect(next.lastActionToast?.playerId).toBe('system');
+    expect(next.lastActionToast?.text).toContain('R11');
     expect(next.players[0].chips).toBe(0);
     expect(next.players[0].committedThisRound).toBe(1);
     expect(next.players[1].chips).toBe(18);
     expect(next.players[1].committedThisRound).toBe(2);
     expect(next.pot).toBe(5); // 1 + 2 + 2
     expect(totalChips(next)).toBe(41);
+    expect(getRoundBetCap(next)).toBe(1);
 
-    // Short-stacked all-in player can still CHECK cleanly without deadlock
+    // Short-stacked all-in player can still CHECK cleanly without deadlock, and cannot fold
     const bounds0 = getBetBounds(next, next.players[0].id);
     expect(bounds0.canCheck).toBe(true);
     expect(bounds0.canCall).toBe(false);
     expect(bounds0.canRaise).toBe(false);
+    expect(bounds0.canFold).toBe(false);
+
+    // Non-all-in player who already posted 2 also has no raise possible (cap 1 < currentBet 2)
+    const bounds1 = getBetBounds(next, next.players[1].id);
+    expect(bounds1.roundBetCap).toBe(1);
+    expect(bounds1.canRaise).toBe(false);
+    expect(bounds1.canCheck).toBe(true);
+    expect(bounds1.canFold).toBe(false);
+  });
+
+  it('emits playerId system for round-start toast in createMatch', () => {
+    const s = createMatch(
+      { playerCount: 4, startingChips: 30, difficulty: 'normal', endMode: 'last_standing' },
+      createSeededRng(99),
+    );
+    expect(s.lastActionToast?.playerId).toBe('system');
+    expect(s.lastActionToast?.text).toBe(`R1 시작 · 한계 ${s.limit}`);
   });
 });
 
@@ -142,6 +163,12 @@ describe('betting bounds & raise reset', () => {
     expect(b0.roundBetCap).toBe(1);
     expect(b0.canRaise).toBe(false);
     expect(b0.canCheck).toBe(true);
+    expect(b0.canFold).toBe(false);
+
+    // Free check / 0-chip fold attempt is blocked immutably
+    expect(applyAction(s, { type: 'BET_FOLD', playerId: s.activeTurnPlayerId! })).toBe(s);
+    const b1 = getBetBounds(s, s.players[1].id);
+    expect(b1.canFold).toBe(false);
 
     // Illegal raise attempt returns exact same state reference
     const attempted = applyAction(s, {
@@ -201,17 +228,28 @@ describe('betting bounds & raise reset', () => {
     expect(totalChips(afterCall2)).toBe(90);
   });
 
-  it('transitions straight to SHOWDOWN when all other players fold', () => {
+  it('transitions straight to SHOWDOWN when all other players fold facing a raise', () => {
     let s = moveToBetting1(13);
     const initialTotal = totalChips(s);
+    const raiser = s.activeTurnPlayerId!;
+    const bounds = getBetBounds(s, raiser);
+    // Free check forbids folding
+    expect(bounds.canFold).toBe(false);
+    expect(applyAction(s, { type: 'BET_FOLD', playerId: raiser })).toBe(s);
+
+    // First player raises so others face a bet (toCall > 0 -> canFold === true)
+    s = applyAction(s, { type: 'BET_RAISE', playerId: raiser, targetTotalBet: bounds.minRaiseTo });
     const f1 = s.activeTurnPlayerId!;
+    expect(getBetBounds(s, f1).canFold).toBe(true);
     s = applyAction(s, { type: 'BET_FOLD', playerId: f1 });
     expect(s.phase).toBe('BETTING_1');
     const f2 = s.activeTurnPlayerId!;
+    expect(getBetBounds(s, f2).canFold).toBe(true);
     s = applyAction(s, { type: 'BET_FOLD', playerId: f2 });
     expect(s.phase).toBe('SHOWDOWN');
     expect(s.lastShowdown?.reason).toBe('all_folded');
     expect(s.lastShowdown?.winners).toHaveLength(1);
+    expect(s.lastShowdown?.winners[0].playerId).toBe(raiser);
     expect(s.pot).toBe(0);
     expect(s.activeTurnPlayerId).toBeNull();
     expect(totalChips(s)).toBe(initialTotal);

@@ -2,8 +2,14 @@ import { useState } from 'react';
 import { Coins, Sparkles } from 'lucide-react';
 import { getPlayerAvatarUrl } from '../assets/avatars';
 import type { PlayerState } from '../game/types';
-import { getOpponentOverlapMargin, type ToastDir } from '../utils/tableLayout';
+import {
+  getOpponentCardRows,
+  getOpponentOverlapMargin,
+  getShortSeatName,
+  type ToastDir,
+} from '../utils/tableLayout';
 import { CardView } from './CardView';
+import { IconBox } from './IconBox';
 
 interface OpponentSeatProps {
   player: PlayerState;
@@ -36,11 +42,15 @@ export function OpponentSeat({
 }: OpponentSeatProps) {
   const [avatarError, setAvatarError] = useState(false);
   const avatarUrl = getPlayerAvatarUrl(player);
-  const avatarPx = compact ? 34 : 40;
+  const avatarPx = compact ? 32 : 38;
   const shownChips = displayChips ?? player.chips;
-  const cardSize = compact && player.hand.length >= 4 ? 'xs' : 'sm';
-  const overlapPx = getOpponentOverlapMargin(player.hand.length, compact);
-  const initial = player.name.slice(0, 1);
+  const shortName = getShortSeatName(player.name);
+  const initial = shortName.slice(0, 1);
+
+  const isMultiRow = player.hand.length >= 4;
+  const cardRows = isMultiRow ? getOpponentCardRows(player.hand, 3) : [player.hand];
+  const cardSize = isMultiRow || compact ? 'xs' : 'sm';
+  const overlapPx = isMultiRow ? 0 : getOpponentOverlapMargin(player.hand.length, compact);
 
   const classes = [
     'seat-card',
@@ -53,6 +63,16 @@ export function OpponentSeat({
   ]
     .filter(Boolean)
     .join(' ');
+
+  const statusBadge = player.eliminated ? (
+    <span className="status-badge out">OUT</span>
+  ) : player.folded ? (
+    <span className="status-badge fold">FOLD</span>
+  ) : player.stayed ? (
+    <span className="status-badge stay">STAY</span>
+  ) : isTurn ? (
+    <span className="status-badge turn">THINK</span>
+  ) : null;
 
   return (
     <div className={classes} data-seat-id={player.id}>
@@ -67,17 +87,14 @@ export function OpponentSeat({
 
       {isBonusWinner && (
         <div className="bonus-spark-badge tnum">
-          <span
-            className="icon-box"
-            style={{ width: '10px', height: '10px', minWidth: '10px', minHeight: '10px' }}
-          >
+          <IconBox size={10}>
             <Sparkles size={9} />
-          </span>
+          </IconBox>
           <span>+1 선</span>
         </div>
       )}
 
-      {/* Avatar + Name/Chips Row */}
+      {/* Avatar + Short Name & Chips Row */}
       <div className="seat-profile-row">
         <div
           className={`seat-avatar-ring ${isTurn ? 'is-turn' : ''}`}
@@ -113,50 +130,46 @@ export function OpponentSeat({
         </div>
 
         <div className="seat-info-col">
-          <span className="seat-name">{player.name}</span>
-          <div className="seat-chip-status-row">
-            <span className="seat-chips tnum">
-              <span
-                className="icon-box"
-                style={{ width: '11px', height: '11px', minWidth: '11px', minHeight: '11px' }}
-              >
-                <Coins size={10} />
-              </span>
-              {shownChips}
-            </span>
-            {player.eliminated ? (
-              <span className="status-badge out">OUT</span>
-            ) : player.folded ? (
-              <span className="status-badge fold">FOLD</span>
-            ) : player.stayed ? (
-              <span className="status-badge stay">STAY</span>
-            ) : isTurn ? (
-              <span className="status-badge turn">THINK</span>
-            ) : null}
-          </div>
+          <span className="seat-name" title={player.name}>
+            {shortName}
+          </span>
+          <span className="seat-chips tnum">
+            <IconBox size={11}>
+              <Coins size={10} />
+            </IconBox>
+            {shownChips}
+          </span>
         </div>
       </div>
 
-      {/* Cards Row — overflow: visible with automatic overlap so HIT cards never clip */}
+      {/* Dedicated Status Badge Row — guarantees zero horizontal overflow */}
+      {statusBadge && <div className="seat-status-strip">{statusBadge}</div>}
+
+      {/* Cards Area — 2-row grid (max 3/row) when >=4 cards so every numeral is crisp */}
       {!player.eliminated && (
-        <div className="seat-cards-row">
-          {player.hand.map((card, idx) => {
-            const showFace = revealAll || card.revealed;
-            return (
-              <CardView
-                key={card.id}
-                card={card}
-                faceDown={!showFace}
-                size={cardSize}
-                showRevealRibbon={false}
-                dimmed={player.folded}
-                fanStyle={{
-                  marginLeft: idx === 0 ? '0px' : `${overlapPx}px`,
-                  zIndex: idx + 1,
-                }}
-              />
-            );
-          })}
+        <div className={`seat-cards-wrap ${isMultiRow ? 'is-multi-row' : ''}`}>
+          {cardRows.map((row, rowIdx) => (
+            <div key={rowIdx} className="seat-cards-row">
+              {row.map((card, idx) => {
+                const showFace = revealAll || card.revealed;
+                return (
+                  <CardView
+                    key={card.id}
+                    card={card}
+                    faceDown={!showFace}
+                    size={cardSize}
+                    showRevealRibbon={false}
+                    dimmed={player.folded}
+                    fanStyle={{
+                      marginLeft:
+                        isMultiRow || idx === 0 ? '0px' : `${overlapPx}px`,
+                      zIndex: rowIdx * 4 + idx + 1,
+                    }}
+                  />
+                );
+              })}
+            </div>
+          ))}
         </div>
       )}
 

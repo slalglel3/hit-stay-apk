@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { Crown, Sparkles, Trophy } from 'lucide-react';
 import type { RoundVfxBanner } from '../hooks/useChipFlights';
+import { IconBox } from './IconBox';
 
 interface VictoryVfxLayerProps {
   banner: RoundVfxBanner | null;
@@ -157,10 +158,7 @@ export function VictoryVfxLayer({
       {banner && (
         <div className={`vfx-banner kind-${banner.kind}`}>
           <div className="vfx-banner-title">
-            <span
-              className="icon-box"
-              style={{ width: '16px', height: '16px', minWidth: '16px', minHeight: '16px' }}
-            >
+            <IconBox size={16}>
               {banner.kind === 'champion' ? (
                 <Trophy size={15} />
               ) : banner.kind === 'human_win' ? (
@@ -168,7 +166,7 @@ export function VictoryVfxLayer({
               ) : (
                 <Sparkles size={14} />
               )}
-            </span>
+            </IconBox>
             <span className="tnum">{banner.title}</span>
           </div>
           {banner.subtitle && (

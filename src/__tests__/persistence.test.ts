@@ -8,6 +8,7 @@ import {
   SETTINGS_KEY,
   STATS_KEY,
   type StorageLike,
+  isSpectatingRound,
   loadActiveMatch,
   loadSettings,
   loadStats,
@@ -369,13 +370,67 @@ describe('persistence: stats & aggregation', () => {
 
     expect(stats.totalRounds).toBe(3);
     expect(stats.totalBusts).toBe(1);
-    expect(stats.bestSinglePot).toBe(24);
+    // bestSinglePot tracks net profit (max humanDelta): 8, -5->0, 15 => 15
+    expect(stats.bestSinglePot).toBe(15);
     expect(stats.totalMatches).toBe(3);
     expect(stats.totalWins).toBe(2);
 
     expect(stats.byDifficulty.easy).toEqual({ matches: 1, wins: 1, rounds: 1, busts: 0 });
     expect(stats.byDifficulty.normal).toEqual({ matches: 0, wins: 0, rounds: 0, busts: 0 });
     expect(stats.byDifficulty.master).toEqual({ matches: 2, wins: 1, rounds: 2, busts: 1 });
+  });
+
+  it('tracks bestSinglePot as net profit (never gross payout on small win or loss)', () => {
+    const raiseWinState = makeSampleState({
+      lastShowdown: {
+        reason: 'all_folded',
+        winners: [{ playerId: 'p0', name: '나', payout: 33, remainderBonus: 0 }],
+        rankings: [],
+        potDistributed: 33,
+      },
+    });
+    const splitLossState = makeSampleState({
+      lastShowdown: {
+        reason: 'tie_split',
+        winners: [{ playerId: 'p0', name: '나', payout: 6, remainderBonus: 0 }],
+        rankings: [],
+        potDistributed: 12,
+      },
+    });
+
+    // Raised 30 to win +3 -> bestSinglePot should be 3, NOT 33
+    const s1 = recordRoundStats(DEFAULT_STATS, raiseWinState, makeLogEntry(1, { humanDelta: 3, pot: 33 }));
+    expect(s1.bestSinglePot).toBe(3);
+
+    // Lost chips in split -> net profit 0, must not raise bestSinglePot
+    const s2 = recordRoundStats(s1, splitLossState, makeLogEntry(2, { humanDelta: -4, pot: 12 }));
+    expect(s2.bestSinglePot).toBe(3);
+    const sLossOnly = recordRoundStats(DEFAULT_STATS, splitLossState, makeLogEntry(2, { humanDelta: -4, pot: 12 }));
+    expect(sLossOnly.bestSinglePot).toBe(0);
+  });
+
+  it('identifies post-elimination spectating rounds while keeping the bust-out round counted', () => {
+    const bustOutRoundState = makeSampleState({
+      roundStartHumanChips: 3,
+      players: makeSampleState().players.map((p) => (p.isHuman ? { ...p, chips: 0, eliminated: false } : p)),
+    });
+    expect(
+      isSpectatingRound(
+        bustOutRoundState,
+        makeLogEntry(4, { humanDelta: -3, humanSum: 11, humanBust: true }),
+      ),
+    ).toBe(false);
+
+    const spectatingState = makeSampleState({
+      roundStartHumanChips: 0,
+      players: makeSampleState().players.map((p) => (p.isHuman ? { ...p, chips: 0, eliminated: true, hand: [] } : p)),
+    });
+    expect(
+      isSpectatingRound(
+        spectatingState,
+        makeLogEntry(5, { humanDelta: 0, humanSum: 0, humanBust: false, humanFolded: true }),
+      ),
+    ).toBe(true);
   });
 
   it('handles throwing storage gracefully', () => {

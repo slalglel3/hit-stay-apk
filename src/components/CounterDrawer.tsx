@@ -2,6 +2,7 @@ import { BarChart3, ShieldCheck, X } from 'lucide-react';
 import { DECK_COMPOSITION } from '../game/deck';
 import { getNextHitStats, getRemainingCountsForViewer } from '../game/probability';
 import type { CardValue, GameState } from '../game/types';
+import { IconBox } from './IconBox';
 
 interface CounterDrawerProps {
   open: boolean;
@@ -30,6 +31,9 @@ export function CounterDrawer({
 
   const remaining = getRemainingCountsForViewer(state, viewerId);
   const totalUnknown = ORDERED_VALUES.reduce((acc, v) => acc + (remaining[v] ?? 0), 0);
+  const viewer = state.players.find((p) => p.id === viewerId);
+  const isRoundOver = state.phase === 'SHOWDOWN' || state.phase === 'MATCH_END';
+  const isSpectating = Boolean(viewer && (viewer.folded || viewer.eliminated));
   const hitStats = getNextHitStats(state, viewerId);
 
   return (
@@ -43,18 +47,9 @@ export function CounterDrawer({
       <div className="drawer-sheet" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
           <div className="modal-title">
-            <span
-              className="icon-box"
-              style={{
-                width: '20px',
-                height: '20px',
-                minWidth: '20px',
-                minHeight: '20px',
-                color: 'var(--gold-bright)',
-              }}
-            >
+            <IconBox size={20} color="var(--gold-bright)">
               <BarChart3 size={18} />
-            </span>
+            </IconBox>
             <span>카드 카운터</span>
             <span
               className="tnum"
@@ -76,12 +71,9 @@ export function CounterDrawer({
             onClick={onClose}
             aria-label="닫기"
           >
-            <span
-              className="icon-box"
-              style={{ width: '18px', height: '18px', minWidth: '18px', minHeight: '18px' }}
-            >
+            <IconBox size={18}>
               <X size={18} />
-            </span>
+            </IconBox>
           </button>
         </div>
 
@@ -100,19 +92,14 @@ export function CounterDrawer({
                 padding: '7px 10px',
               }}
             >
-              <span
-                className="icon-box"
-                style={{
-                  width: '14px',
-                  height: '14px',
-                  minWidth: '14px',
-                  minHeight: '14px',
-                  color: 'var(--emerald)',
-                }}
-              >
+              <IconBox size={14} color="var(--emerald)">
                 <ShieldCheck size={14} />
+              </IconBox>
+              <span style={{ wordBreak: 'keep-all', lineHeight: 1.4 }}>
+                {isRoundOver
+                  ? '라운드 종료 · 공개된 전체 카드가 반영되었습니다'
+                  : '내 패 + 공개된 카드만 차감됩니다 (상대 비공개 패 미반영)'}
               </span>
-              <span>내 패 + 공개된 카드만 차감됩니다 (상대 비공개 패 미반영)</span>
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
@@ -160,26 +147,40 @@ export function CounterDrawer({
             </div>
 
             {showProb && (
-              <div className="prob-grid">
-                <div className="prob-card">
-                  <span className="prob-label">버스트 확률</span>
-                  <span className="prob-value tnum" style={{ color: 'var(--crimson)' }}>
-                    {fmtPct(hitStats.bustProb)}
+              isRoundOver ? (
+                <div className="prob-card" style={{ padding: '12px' }}>
+                  <span className="prob-label" style={{ color: 'var(--gold-bright)', fontSize: '12px' }}>
+                    라운드 종료 · 공개 결과 반영
                   </span>
                 </div>
-                <div className="prob-card">
-                  <span className="prob-label">정확 ({state.limit})</span>
-                  <span className="prob-value tnum" style={{ color: 'var(--emerald)' }}>
-                    {fmtPct(hitStats.exactHitProb)}
+              ) : isSpectating ? (
+                <div className="prob-card" style={{ padding: '12px' }}>
+                  <span className="prob-label" style={{ color: 'var(--text-secondary)', fontSize: '12px' }}>
+                    관전 중
                   </span>
                 </div>
-                <div className="prob-card">
-                  <span className="prob-label">-1 출현</span>
-                  <span className="prob-value tnum" style={{ color: '#FF9A9A' }}>
-                    {fmtPct(hitStats.minusOneProb)}
-                  </span>
+              ) : (
+                <div className="prob-grid">
+                  <div className="prob-card">
+                    <span className="prob-label">버스트 확률</span>
+                    <span className="prob-value tnum" style={{ color: 'var(--crimson)' }}>
+                      {fmtPct(hitStats.bustProb)}
+                    </span>
+                  </div>
+                  <div className="prob-card">
+                    <span className="prob-label">정확 ({state.limit})</span>
+                    <span className="prob-value tnum" style={{ color: 'var(--emerald)' }}>
+                      {fmtPct(hitStats.exactHitProb)}
+                    </span>
+                  </div>
+                  <div className="prob-card">
+                    <span className="prob-label">-1 출현</span>
+                    <span className="prob-value tnum" style={{ color: '#FF9A9A' }}>
+                      {fmtPct(hitStats.minusOneProb)}
+                    </span>
+                  </div>
                 </div>
-              </div>
+              )
             )}
           </div>
         </div>

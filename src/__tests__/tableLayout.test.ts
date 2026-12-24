@@ -2,8 +2,11 @@ import { describe, expect, it } from 'vitest';
 import {
   SEAT_LAYOUT,
   getFanTransform,
+  getOpponentCardRows,
   getOpponentOverlapMargin,
+  getPlayerCardSize,
   getSeatLayout,
+  getShortSeatName,
 } from '../utils/tableLayout';
 
 function parsePct(value: string): number {
@@ -82,9 +85,10 @@ describe('tableLayout: player fan transforms', () => {
     expect(Math.abs(reveal4[0].rotateDeg)).toBeLessThan(Math.abs(fan4[0].rotateDeg));
   });
 
-  it('stays symmetric around 0 and fits within 320px width for 1..7 cards', () => {
+  it('stays symmetric around 0, keeps marginLeft >= -10px, and fits within 320px width for 1..7 cards', () => {
     for (let total = 1; total <= 7; total++) {
-      const cardW = total >= 4 ? 52 : 64;
+      const sizeTier = getPlayerCardSize(total);
+      const cardW = sizeTier === 'lg' ? 64 : sizeTier === 'md' ? 52 : 42;
       const transforms = Array.from({ length: total }, (_, i) =>
         getFanTransform(i, total, false),
       );
@@ -105,8 +109,49 @@ describe('tableLayout: player fan transforms', () => {
         transforms.slice(1).reduce((acc, t) => acc + Math.max(8, cardW + t.marginLeft), 0);
       expect(totalWidth).toBeLessThanOrEqual(320);
       expect(transforms[0].marginLeft).toBe(0);
+      expect(transforms.every((t) => t.marginLeft >= -10)).toBe(true);
       expect(transforms.every((t) => t.translateY >= 0)).toBe(true);
     }
+  });
+});
+
+describe('tableLayout: short names, card rows, and player card sizes', () => {
+  it('strips parenthetical persona tags cleanly for seat display', () => {
+    expect(getShortSeatName('여우(블러프)')).toBe('여우');
+    expect(getShortSeatName('이성(확률)')).toBe('이성');
+    expect(getShortSeatName('방패(신중)')).toBe('방패');
+    expect(getShortSeatName('송곳(공격)')).toBe('송곳');
+    expect(getShortSeatName('나')).toBe('나');
+    expect(getShortSeatName('  ')).toBe('');
+    expect(getShortSeatName('(태그)')).toBe('(태그)');
+  });
+
+  it('splits opponent cards into rows of max 3 (3+2 / 3+3 layout)', () => {
+    expect(getOpponentCardRows([])).toEqual([]);
+    expect(getOpponentCardRows([1, 2, 3])).toEqual([[1, 2, 3]]);
+    expect(getOpponentCardRows([1, 2, 3, 4])).toEqual([[1, 2, 3], [4]]);
+    expect(getOpponentCardRows([1, 2, 3, 4, 5])).toEqual([
+      [1, 2, 3],
+      [4, 5],
+    ]);
+    expect(getOpponentCardRows([1, 2, 3, 4, 5, 6])).toEqual([
+      [1, 2, 3],
+      [4, 5, 6],
+    ]);
+    expect(getOpponentCardRows([1, 2, 3, 4, 5, 6, 7])).toEqual([
+      [1, 2, 3],
+      [4, 5, 6],
+      [7],
+    ]);
+  });
+
+  it('selects lg/md/sm player card size tiers', () => {
+    expect(getPlayerCardSize(1)).toBe('lg');
+    expect(getPlayerCardSize(3)).toBe('lg');
+    expect(getPlayerCardSize(4)).toBe('md');
+    expect(getPlayerCardSize(5)).toBe('md');
+    expect(getPlayerCardSize(6)).toBe('sm');
+    expect(getPlayerCardSize(7)).toBe('sm');
   });
 });
 

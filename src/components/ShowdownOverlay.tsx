@@ -1,0 +1,417 @@
+import { Coins, Crown, Home, RotateCcw, Trophy, X } from 'lucide-react';
+import type { GameState, ShowdownResult } from '../game/types';
+import { CardView } from './CardView';
+
+interface ShowdownOverlayProps {
+  open: boolean;
+  state: GameState;
+  onClose: () => void;
+  onNextRound: () => void;
+  onRematch: () => void;
+  onReturnHome: () => void;
+}
+
+const REASON_LABEL: Record<ShowdownResult['reason'], string> = {
+  all_folded: '전원 폴드 독식',
+  all_bust: '전원 버스트 균등 분배',
+  best_hand: '최고 조합 승리',
+  tie_split: '동점 균등 분배',
+};
+
+export function ShowdownOverlay({
+  open,
+  state,
+  onClose,
+  onNextRound,
+  onRematch,
+  onReturnHome,
+}: ShowdownOverlayProps) {
+  if (!open) return null;
+
+  const isMatchEnd = state.phase === 'MATCH_END';
+  const showdown = state.lastShowdown;
+
+  // Compute match-end final ranking sorted by chips desc
+  const finalRanking = isMatchEnd
+    ? [...state.players].sort((a, b) => b.chips - a.chips)
+    : [];
+  const humanWonMatch = isMatchEnd && finalRanking[0]?.isHuman;
+
+  if (isMatchEnd) {
+    return (
+      <div
+        className="overlay-backdrop"
+        role="dialog"
+        aria-modal="true"
+        aria-label="매치 최종 결과"
+      >
+        <div className="modal-sheet gold-border">
+          <div className="modal-header">
+            <div className="modal-title">
+              <span
+                className="icon-box"
+                style={{
+                  width: '20px',
+                  height: '20px',
+                  minWidth: '20px',
+                  minHeight: '20px',
+                  color: 'var(--gold-bright)',
+                }}
+              >
+                <Trophy size={18} />
+              </span>
+              <span>매치 종료</span>
+            </div>
+            <button
+              type="button"
+              className="modal-close-btn"
+              onClick={onClose}
+              aria-label="닫기"
+            >
+              <span
+                className="icon-box"
+                style={{ width: '18px', height: '18px', minWidth: '18px', minHeight: '18px' }}
+              >
+                <X size={18} />
+              </span>
+            </button>
+          </div>
+
+          <div className="modal-body-scroll">
+            <div className="modal-content">
+              <div className="sd-reason-banner">
+                <span
+                  style={{
+                    fontSize: '20px',
+                    fontWeight: 900,
+                    color: humanWonMatch ? 'var(--gold-bright)' : 'var(--text-main)',
+                  }}
+                >
+                  {humanWonMatch ? '최종 우승!' : '매치 완료'}
+                </span>
+                <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+                  총 {state.roundNumber}라운드 ·{' '}
+                  {state.config.endMode === 'last_standing' ? '최후 1인 생존' : '첫 탈락 종료'}
+                </span>
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '7px' }}>
+                {finalRanking.map((p, idx) => (
+                  <div
+                    key={p.id}
+                    className={`sd-player-card ${idx === 0 ? 'winner' : ''}`}
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '9px' }}>
+                      <span
+                        className="tnum"
+                        style={{
+                          width: '26px',
+                          height: '26px',
+                          minWidth: '26px',
+                          minHeight: '26px',
+                          borderRadius: '50%',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          fontWeight: 900,
+                          fontSize: '12px',
+                          background:
+                            idx === 0 ? 'var(--gold-dim)' : 'rgba(255,255,255,0.06)',
+                          color: idx === 0 ? 'var(--gold-bright)' : 'var(--text-secondary)',
+                          border:
+                            idx === 0
+                              ? '1px solid rgba(212,175,55,0.55)'
+                              : '1px solid var(--border-subtle)',
+                        }}
+                      >
+                        {idx + 1}
+                      </span>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '1px' }}>
+                        <span
+                          style={{
+                            fontSize: '13.5px',
+                            fontWeight: 800,
+                            color: p.isHuman ? 'var(--gold-bright)' : 'var(--text-main)',
+                          }}
+                        >
+                          {p.name}
+                          {idx === 0 ? ' 👑' : ''}
+                        </span>
+                        <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+                          {p.eliminated ? '탈락' : '생존'}
+                        </span>
+                      </div>
+                    </div>
+
+                    <span
+                      className="tnum"
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '4px',
+                        fontSize: '15px',
+                        fontWeight: 900,
+                        color: idx === 0 ? 'var(--gold-bright)' : 'var(--text-main)',
+                      }}
+                    >
+                      <span
+                        className="icon-box"
+                        style={{
+                          width: '14px',
+                          height: '14px',
+                          minWidth: '14px',
+                          minHeight: '14px',
+                          color: 'var(--gold)',
+                        }}
+                      >
+                        <Coins size={13} />
+                      </span>
+                      {p.chips}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div className="modal-footer">
+            <button type="button" className="act-btn ghost" onClick={onReturnHome}>
+              <span
+                className="icon-box"
+                style={{ width: '15px', height: '15px', minWidth: '15px', minHeight: '15px' }}
+              >
+                <Home size={15} />
+              </span>
+              <span>홈으로</span>
+            </button>
+            <button type="button" className="act-btn gold" onClick={onRematch}>
+              <span
+                className="icon-box"
+                style={{ width: '15px', height: '15px', minWidth: '15px', minHeight: '15px' }}
+              >
+                <RotateCcw size={15} />
+              </span>
+              <span>다시 플레이</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (!showdown) return null;
+
+  const winnerMap = new Map(showdown.winners.map((w) => [w.playerId, w]));
+  const willMatchEndNext = (() => {
+    const surviving = state.players.filter((p) => !p.eliminated && p.chips > 0).length;
+    const bustedOut = state.players.filter((p) => !p.eliminated && p.chips === 0).length;
+    if (state.config.endMode === 'first_bust_out' && bustedOut > 0) return true;
+    return surviving <= 1;
+  })();
+
+  return (
+    <div
+      className="overlay-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-label="쇼다운 결과"
+    >
+      <div className="modal-sheet gold-border">
+        <div className="modal-header">
+          <div className="modal-title">
+            <span
+              className="icon-box"
+              style={{
+                width: '20px',
+                height: '20px',
+                minWidth: '20px',
+                minHeight: '20px',
+                color: 'var(--gold-bright)',
+              }}
+            >
+              <Crown size={18} />
+            </span>
+            <span className="tnum">R{state.roundNumber} 쇼다운</span>
+          </div>
+          <button
+            type="button"
+            className="modal-close-btn"
+            onClick={onClose}
+            aria-label="닫기"
+          >
+            <span
+              className="icon-box"
+              style={{ width: '18px', height: '18px', minWidth: '18px', minHeight: '18px' }}
+            >
+              <X size={18} />
+            </span>
+          </button>
+        </div>
+
+        <div className="modal-body-scroll">
+          <div className="modal-content">
+            <div className="sd-reason-banner">
+              <span
+                style={{
+                  fontSize: '11.5px',
+                  fontWeight: 800,
+                  padding: '2px 9px',
+                  borderRadius: '999px',
+                  background: 'rgba(212,175,55,0.2)',
+                  color: 'var(--gold-bright)',
+                }}
+              >
+                {REASON_LABEL[showdown.reason]}
+              </span>
+              <span className="tnum" style={{ fontSize: '15px', fontWeight: 900 }}>
+                팟 {showdown.potDistributed}칩 →{' '}
+                {showdown.winners.map((w) => w.name).join(', ')}
+              </span>
+              <span className="tnum" style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+                한계 숫자 {state.limit}
+              </span>
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              {showdown.rankings.map((r) => {
+                const winInfo = winnerMap.get(r.playerId);
+                const isWinner = Boolean(winInfo);
+                const pct =
+                  state.limit > 0
+                    ? Math.max(0, Math.min(100, (Math.max(0, r.sum) / state.limit) * 100))
+                    : 0;
+                const barColor = r.folded
+                  ? 'rgba(138,148,166,0.35)'
+                  : r.isBust
+                    ? 'var(--crimson)'
+                    : isWinner
+                      ? 'var(--gold)'
+                      : 'var(--emerald)';
+
+                return (
+                  <div
+                    key={r.playerId}
+                    className={`sd-player-card ${isWinner ? 'winner' : ''} ${r.folded ? 'folded' : ''}`}
+                  >
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '8px',
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                        <span
+                          style={{
+                            fontSize: '13px',
+                            fontWeight: 800,
+                            color: isWinner ? 'var(--gold-bright)' : 'var(--text-main)',
+                          }}
+                        >
+                          {r.name}
+                        </span>
+                        {isWinner && (
+                          <span className="status-badge turn">승리</span>
+                        )}
+                        {winInfo && winInfo.remainderBonus > 0 && (
+                          <span
+                            className="tnum"
+                            style={{
+                              fontSize: '9.5px',
+                              fontWeight: 800,
+                              padding: '2px 5px',
+                              borderRadius: '6px',
+                              background: 'rgba(77,196,230,0.16)',
+                              color: 'var(--cyan)',
+                            }}
+                          >
+                            잔여 +{winInfo.remainderBonus}
+                          </span>
+                        )}
+                      </div>
+
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                        {r.folded ? (
+                          <span className="status-badge fold">FOLD</span>
+                        ) : r.isBust ? (
+                          <span className="status-badge fold tnum">
+                            합 {r.sum} (버스트)
+                          </span>
+                        ) : (
+                          <span className="status-badge stay tnum">
+                            합 {r.sum} · {r.cardCount}장
+                          </span>
+                        )}
+
+                        {r.payout > 0 && (
+                          <span
+                            className="tnum"
+                            style={{
+                              fontSize: '12.5px',
+                              fontWeight: 900,
+                              color: 'var(--gold-bright)',
+                            }}
+                          >
+                            +{r.payout}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    {!r.folded && (
+                      <>
+                        <div className="sd-progress-track">
+                          <div
+                            className="sd-progress-fill"
+                            style={{ width: `${pct}%`, background: barColor }}
+                          />
+                        </div>
+                        <div
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '4px',
+                            flexWrap: 'wrap',
+                          }}
+                        >
+                          {r.cards.map((card) => (
+                            <CardView
+                              key={card.id}
+                              card={card}
+                              size="sm"
+                              showRevealRibbon={false}
+                            />
+                          ))}
+                        </div>
+                      </>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+
+        <div className="modal-footer">
+          <button
+            type="button"
+            className="act-btn ghost"
+            style={{ flex: '0 0 84px' }}
+            onClick={onClose}
+          >
+            테이블 보기
+          </button>
+          <button type="button" className="act-btn gold" onClick={onNextRound}>
+            {willMatchEndNext ? '최종 결과 보기' : '다음 라운드'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

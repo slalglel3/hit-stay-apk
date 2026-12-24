@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#141822" />
+      <stop offset="100%" stop-color="#0B0D12" />
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#F2D479" />
+      <stop offset="50%" stop-color="#D4AF37" />
+      <stop offset="100%" stop-color="#9A7B1E" />
+    </linearGradient>
+    <linearGradient id="cardFace" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#232B3D" />
+      <stop offset="100%" stop-color="#141925" />
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="28" fill="url(#bg)" />
+  <rect x="6" y="6" width="116" height="116" rx="23" fill="none" stroke="url(#gold)" stroke-opacity="0.35" stroke-width="2" />
+  <!-- Tilted back card -->
+  <g transform="rotate(-12 52 66)">
+    <rect x="26" y="26" width="52" height="76" rx="8" fill="#1A202E" stroke="#8A94A6" stroke-opacity="0.4" stroke-width="2" />
+    <path d="M52 46 L63 64 L52 82 L41 64 Z" fill="none" stroke="#E05252" stroke-opacity="0.7" stroke-width="2" />
+  </g>
+  <!-- Front obsidian gold card -->
+  <g transform="rotate(6 72 64)">
+    <rect x="44" y="24" width="56" height="80" rx="9" fill="url(#cardFace)" stroke="url(#gold)" stroke-width="3" />
+    <rect x="50" y="30" width="44" height="68" rx="5" fill="none" stroke="url(#gold)" stroke-opacity="0.3" stroke-width="1.2" />
+    <path d="M72 44 L86 64 L72 84 L58 64 Z" fill="url(#gold)" fill-opacity="0.18" stroke="url(#gold)" stroke-width="2.5" />
+    <circle cx="72" cy="64" r="5" fill="url(#gold)" />
+    <circle cx="57" cy="39" r="2.2" fill="url(#gold)" />
+    <circle cx="87" cy="89" r="2.2" fill="url(#gold)" />
+  </g>
+</svg>

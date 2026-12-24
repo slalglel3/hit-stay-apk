@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">HIT, STAY</string>
+    <string name="title_activity_main">HIT, STAY</string>
+    <string name="package_name">com.slalglel.hitstay</string>
+    <string name="custom_url_scheme">com.slalglel.hitstay</string>
+</resources>

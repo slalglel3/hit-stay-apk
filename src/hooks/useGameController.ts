@@ -135,6 +135,7 @@ export function useGameController() {
   const [screen, setScreen] = useState<AppScreen>('home');
   const [activeModal, setActiveModal] = useState<ActiveModal>(null);
   const [counterOpen, setCounterOpen] = useState<boolean>(false);
+  const [raiseOpen, setRaiseOpen] = useState<boolean>(false);
   const [showdownVisible, setShowdownVisible] = useState<boolean>(false);
   const [exitToast, setExitToast] = useState<string | null>(null);
 
@@ -143,6 +144,9 @@ export function useGameController() {
   const settingsRef = useRef<AppSettings>(settings);
   const statsRef = useRef<PlayerStats>(stats);
   const screenRef = useRef<AppScreen>(screen);
+  const activeModalRef = useRef<ActiveModal>(activeModal);
+  const counterOpenRef = useRef<boolean>(counterOpen);
+  const pendingShowdownAfterOverlayRef = useRef<boolean>(false);
   const stateRef = useRef<GameState | null>(state);
   const vfxRef = useRef(vfx);
   const matchIdRef = useRef<string>(createMatchKey('match'));
@@ -154,6 +158,8 @@ export function useGameController() {
   settingsRef.current = settings;
   statsRef.current = stats;
   screenRef.current = screen;
+  activeModalRef.current = activeModal;
+  counterOpenRef.current = counterOpen;
   stateRef.current = state;
   vfxRef.current = vfx;
 
@@ -198,6 +204,15 @@ export function useGameController() {
     [clearDeferredVfxTimer],
   );
 
+  const openShowdownWhenClear = useCallback(() => {
+    if (activeModalRef.current !== null || counterOpenRef.current) {
+      pendingShowdownAfterOverlayRef.current = true;
+      return;
+    }
+    pendingShowdownAfterOverlayRef.current = false;
+    setShowdownVisible(true);
+  }, []);
+
   const emitVfxForTransition = useCallback(
     (prev: GameState, next: GameState, action: GameAction) => {
       if (prev === next) return;
@@ -209,7 +224,7 @@ export function useGameController() {
           transfers: buildPayoutTransfers(next),
           banner: buildShowdownBanner(next, false),
           ...buildPayoutRollupSnapshot(prev, next),
-          onComplete: () => setShowdownVisible(true),
+          onComplete: openShowdownWhenClear,
         });
         return;
       }
@@ -222,12 +237,13 @@ export function useGameController() {
           transfers: buildPayoutTransfers(next),
           banner: buildShowdownBanner(next, true),
           ...buildPayoutRollupSnapshot(prev, next),
-          onComplete: () => setShowdownVisible(true),
+          onComplete: openShowdownWhenClear,
         });
         return;
       }
 
       if (action.type === 'NEXT_ROUND') {
+        pendingShowdownAfterOverlayRef.current = false;
         setShowdownVisible(false);
         scheduleAnteVfx(next);
         return;
@@ -240,7 +256,7 @@ export function useGameController() {
         }
       }
     },
-    [scheduleAnteVfx],
+    [openShowdownWhenClear, scheduleAnteVfx],
   );
 
   const showToast = useCallback((message: string) => {
@@ -266,6 +282,26 @@ export function useGameController() {
     }
   }, [state]);
 
+  // Close raise sheet automatically if phase leaves betting.
+  useEffect(() => {
+    if (state?.phase !== 'BETTING_1' && state?.phase !== 'BETTING_2') {
+      setRaiseOpen(false);
+    }
+  }, [state?.phase]);
+
+  // Show deferred ShowdownOverlay once any open modal or CounterDrawer closes.
+  useEffect(() => {
+    if (
+      activeModal === null &&
+      !counterOpen &&
+      pendingShowdownAfterOverlayRef.current &&
+      (state?.phase === 'SHOWDOWN' || state?.phase === 'MATCH_END')
+    ) {
+      pendingShowdownAfterOverlayRef.current = false;
+      setShowdownVisible(true);
+    }
+  }, [activeModal, counterOpen, state?.phase]);
+
   // Idempotent round / match-end stats recording (never double-counts in StrictMode).
   useEffect(() => {
     if (!state || screen !== 'game') return;
@@ -275,7 +311,7 @@ export function useGameController() {
       if (!recordedRoundsRef.current.has(roundKey)) {
         recordedRoundsRef.current.add(roundKey);
         const entry = state.logs[state.logs.length - 1];
-        if (entry && entry.roundNumber === state.roundNumber && !isSpectatingRound(state, entry)) {
+        if (entry && entry.roundNumber === state.roundNumber && !isSpectatingRound(state)) {
           const nextStats = recordRoundStats(statsRef.current, state, entry);
           statsRef.current = nextStats;
           setStats(nextStats);
@@ -404,6 +440,8 @@ export function useGameController() {
       recordedMatchesRef.current.clear();
       setActiveModal(null);
       setCounterOpen(false);
+      setRaiseOpen(false);
+      pendingShowdownAfterOverlayRef.current = false;
       setShowdownVisible(false);
       stateRef.current = fresh;
       setState(fresh);
@@ -437,6 +475,8 @@ export function useGameController() {
     }
     setActiveModal(null);
     setCounterOpen(false);
+    setRaiseOpen(false);
+    pendingShowdownAfterOverlayRef.current = false;
     setShowdownVisible(saved.phase === 'SHOWDOWN');
     stateRef.current = saved;
     setState(saved);
@@ -457,6 +497,8 @@ export function useGameController() {
     }
     setActiveModal(null);
     setCounterOpen(false);
+    setRaiseOpen(false);
+    pendingShowdownAfterOverlayRef.current = false;
     setShowdownVisible(false);
     setScreen('home');
     soundSynth.playButtonTap();
@@ -481,13 +523,15 @@ export function useGameController() {
   const inGame = screen === 'game';
 
   useBackButtonHandler({
-    isSkippable: vfx.isSkippable,
-    counterOpen,
-    showdownVisible,
     hasActiveModal: activeModal !== null,
+    counterOpen,
+    raiseOpen,
+    isSkippable: vfx.isSkippable,
+    showdownVisible,
     inGame,
     onSkipVfx: vfx.skipActiveSequence,
     onCloseCounter: () => setCounterOpen(false),
+    onCloseRaise: () => setRaiseOpen(false),
     onCloseShowdown: () => setShowdownVisible(false),
     onCloseModal: () => setActiveModal(null),
     onOpenExitConfirm: () => setActiveModal('exit_confirm'),
@@ -609,10 +653,16 @@ export function useGameController() {
     stateRef.current = curr;
     setState(curr);
     setCounterOpen(false);
+    setRaiseOpen(false);
     setActiveModal(null);
+    pendingShowdownAfterOverlayRef.current = false;
     setShowdownVisible(curr.phase === 'MATCH_END' || curr.phase === 'SHOWDOWN');
-    soundSynth.playButtonTap();
-  }, [clearDeferredVfxTimer]);
+    if (curr.phase !== 'MATCH_END') {
+      showToast('시뮬레이션이 조기 종료되었습니다. 현재 상태에서 이어서 진행합니다.');
+    } else {
+      soundSynth.playButtonTap();
+    }
+  }, [clearDeferredVfxTimer, showToast]);
 
   return {
     state,
@@ -623,6 +673,8 @@ export function useGameController() {
     setActiveModal,
     counterOpen,
     setCounterOpen,
+    raiseOpen,
+    setRaiseOpen,
     showdownVisible,
     setShowdownVisible,
     settings,

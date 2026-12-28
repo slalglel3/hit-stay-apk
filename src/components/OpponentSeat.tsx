@@ -3,6 +3,7 @@ import { Coins, Sparkles } from 'lucide-react';
 import { getPlayerAvatarUrl } from '../assets/avatars';
 import type { PlayerState } from '../game/types';
 import {
+  formatSeatToastAction,
   getOpponentCardRows,
   getOpponentOverlapMargin,
   getShortSeatName,
@@ -175,7 +176,7 @@ export function OpponentSeat({
 
       {toastText && (
         <div className={`seat-toast dir-${toastDir}`} aria-live="polite">
-          {toastText}
+          {formatSeatToastAction(toastText)}
         </div>
       )}
     </div>

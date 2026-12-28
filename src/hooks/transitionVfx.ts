@@ -1,4 +1,5 @@
 import type { GameState } from '../game/types';
+import { getShortSeatName } from '../utils/tableLayout';
 import type { RoundVfxBanner, VfxDispatchEvent } from './useChipFlights';
 
 export function buildChipsById(state: GameState): Record<string, number> {
@@ -113,7 +114,7 @@ export function buildRoundPayoutBanner(nextState: GameState): RoundVfxBanner | u
       bonusWinnerIds,
     };
   }
-  const winnerNames = sd.winners.map((w) => w.name).join(', ') || 'AI';
+  const winnerNames = sd.winners.map((w) => getShortSeatName(w.name)).join(', ') || 'AI';
   return {
     kind: 'ai_win',
     title: `${winnerNames} 승리`,
@@ -152,8 +153,8 @@ export function buildMatchEndBanner(nextState: GameState): RoundVfxBanner {
       ? topPlayers.map((p) => p.id)
       : (sd?.winners.map((w) => w.playerId) ?? []);
   const winnerNames =
-    topPlayers.map((p) => p.name).join(', ') ||
-    sd?.winners.map((w) => w.name).join(', ') ||
+    topPlayers.map((p) => getShortSeatName(p.name)).join(', ') ||
+    sd?.winners.map((w) => getShortSeatName(w.name)).join(', ') ||
     'AI';
 
   const deltas: Record<string, number> = {};

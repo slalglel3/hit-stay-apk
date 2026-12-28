@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   SEAT_LAYOUT,
+  formatSeatToastAction,
+  getDynamicFanMargin,
   getFanTransform,
   getOpponentCardRows,
   getOpponentOverlapMargin,
@@ -88,7 +90,7 @@ describe('tableLayout: player fan transforms', () => {
   it('stays symmetric around 0, keeps marginLeft >= -10px, and fits within 320px width for 1..7 cards', () => {
     for (let total = 1; total <= 7; total++) {
       const sizeTier = getPlayerCardSize(total);
-      const cardW = sizeTier === 'lg' ? 64 : sizeTier === 'md' ? 52 : 42;
+      const cardW = sizeTier === 'lg' ? 62 : 48;
       const transforms = Array.from({ length: total }, (_, i) =>
         getFanTransform(i, total, false),
       );
@@ -145,13 +147,42 @@ describe('tableLayout: short names, card rows, and player card sizes', () => {
     ]);
   });
 
-  it('selects lg/md/sm player card size tiers', () => {
+  it('selects lg/md player card size tiers (retiring sm)', () => {
     expect(getPlayerCardSize(1)).toBe('lg');
     expect(getPlayerCardSize(3)).toBe('lg');
     expect(getPlayerCardSize(4)).toBe('md');
     expect(getPlayerCardSize(5)).toBe('md');
-    expect(getPlayerCardSize(6)).toBe('sm');
-    expect(getPlayerCardSize(7)).toBe('sm');
+    expect(getPlayerCardSize(6)).toBe('md');
+    expect(getPlayerCardSize(7)).toBe('md');
+  });
+
+  it('computes dynamic fan margins matching CardView widths (lg=62, md=48) with floor rounding', () => {
+    expect(getDynamicFanMargin(1, 'lg', 332)).toBe(0);
+    expect(getDynamicFanMargin(6, 'md', 332)).toBe(8);
+    expect(getDynamicFanMargin(7, 'md', 332)).toBe(-1);
+    expect(getDynamicFanMargin(8, 'md', 332)).toBe(-8);
+    expect(getDynamicFanMargin(12, 'md', 332)).toBe(-16);
+
+    // 360px inner content width (~322px) stays strictly <= availableWidthPx for 6/7/8 cards
+    expect(getDynamicFanMargin(6, 'md', 322)).toBe(6);
+    expect(getDynamicFanMargin(7, 'md', 322)).toBe(-3);
+    expect(getDynamicFanMargin(8, 'md', 322)).toBe(-9);
+    for (const count of [6, 7, 8]) {
+      const margin = getDynamicFanMargin(count, 'md', 322);
+      expect(48 * count + margin * (count - 1)).toBeLessThanOrEqual(322);
+    }
+  });
+
+  it('strips player name prefixes for seat action toasts', () => {
+    expect(formatSeatToastAction('방패(신중) 체크')).toBe('체크');
+    expect(formatSeatToastAction('여우(블러프) 레이즈 5')).toBe('레이즈 5');
+    expect(formatSeatToastAction('송곳(공격) HIT')).toBe('HIT');
+    expect(formatSeatToastAction('이성(확률) 콜 2')).toBe('콜 2');
+    expect(formatSeatToastAction('여우(블러프) 공개: 5')).toBe('공개: 5');
+    expect(formatSeatToastAction('나 STAY')).toBe('STAY');
+    expect(formatSeatToastAction('폴드')).toBe('폴드');
+    expect(formatSeatToastAction('콜 2')).toBe('콜 2');
+    expect(formatSeatToastAction('  ')).toBe('');
   });
 });
 

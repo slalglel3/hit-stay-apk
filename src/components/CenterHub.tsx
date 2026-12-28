@@ -18,6 +18,7 @@ interface CenterHubProps {
   isHumanTurn: boolean;
   potBounceSeq?: number;
   dieRollSeq?: number;
+  systemToastText?: string | null;
 }
 
 const DIE_SIZE_PX = 46;
@@ -187,6 +188,7 @@ export function CenterHub({
   phase,
   potBounceSeq = 0,
   dieRollSeq = 0,
+  systemToastText = null,
 }: CenterHubProps) {
   const [trayError, setTrayError] = useState(false);
 
@@ -205,6 +207,13 @@ export function CenterHub({
 
   return (
     <div className="felt-hero-assembly">
+      {/* System round-start toast sits cleanly in safe band between 4p top seat (13%) and die tray (37%) */}
+      {systemToastText && (
+        <div className="system-round-toast tnum" role="status" aria-live="polite">
+          {systemToastText}
+        </div>
+      )}
+
       {/* Octagonal Gold Die Tray + 3D d8 Die + Single LIMIT Badge */}
       <div className="felt-die-tray-slot">
         <div className="die-tray-wrap">

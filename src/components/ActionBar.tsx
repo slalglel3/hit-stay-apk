@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Check, Eye, FastForward, Hand, Plus, XCircle } from 'lucide-react';
 import type { BetBounds, RoundPhase } from '../game/types';
 import { IconBox } from './IconBox';
@@ -16,6 +17,10 @@ interface ActionBarProps {
   betBounds: BetBounds | null;
   selectedRevealCardId: string | null;
   selectedRevealValue: number | null;
+  raiseOpen?: boolean;
+  onRaiseOpenChange?: (open: boolean) => void;
+  isSkippable?: boolean;
+  onSkipShowdown?: () => void;
   onConfirmReveal: () => void;
   onCheck: () => void;
   onCall: () => void;
@@ -25,7 +30,6 @@ interface ActionBarProps {
   onStay: () => void;
   onOpenShowdown: () => void;
   onFastForward?: () => void;
-  onRaiseOpenChange?: (open: boolean) => void;
 }
 
 export function ActionBar({
@@ -41,6 +45,10 @@ export function ActionBar({
   betBounds,
   selectedRevealCardId,
   selectedRevealValue,
+  raiseOpen: controlledRaiseOpen,
+  onRaiseOpenChange,
+  isSkippable = false,
+  onSkipShowdown,
   onConfirmReveal,
   onCheck,
   onCall,
@@ -50,29 +58,49 @@ export function ActionBar({
   onStay,
   onOpenShowdown,
   onFastForward,
-  onRaiseOpenChange,
 }: ActionBarProps) {
-  const [raiseOpen, setRaiseOpen] = useState(false);
+  const [internalRaiseOpen, setInternalRaiseOpen] = useState(false);
+  const raiseOpen = controlledRaiseOpen ?? internalRaiseOpen;
+  const setRaiseOpen = (next: boolean) => {
+    if (controlledRaiseOpen === undefined) {
+      setInternalRaiseOpen(next);
+    }
+    onRaiseOpenChange?.(next);
+  };
   const [raiseTarget, setRaiseTarget] = useState(0);
 
   const minRaiseTo = betBounds?.minRaiseTo ?? 0;
   const canRaiseNow = betBounds?.canRaise ?? false;
 
   useEffect(() => {
-    setRaiseOpen(false);
     if (canRaiseNow) {
       setRaiseTarget(minRaiseTo);
     }
   }, [phase, isHumanTurn, minRaiseTo, canRaiseNow]);
 
   useEffect(() => {
-    const isBettingActive =
-      (phase === 'BETTING_1' || phase === 'BETTING_2') &&
-      isHumanTurn &&
-      !isAiThinking &&
-      canRaiseNow;
-    onRaiseOpenChange?.(raiseOpen && isBettingActive);
-  }, [raiseOpen, phase, isHumanTurn, isAiThinking, canRaiseNow, onRaiseOpenChange]);
+    if (controlledRaiseOpen === undefined) {
+      setInternalRaiseOpen(false);
+    }
+  }, [phase, isHumanTurn, canRaiseNow, controlledRaiseOpen]);
+
+  // Issue #2 #4: Skip hint lives inside ActionBar (single gold outline button, zero overlap!)
+  if (isSkippable) {
+    return (
+      <div className="action-bar console-panel">
+        <button
+          type="button"
+          className="act-btn outline-gold"
+          onClick={onSkipShowdown}
+        >
+          <IconBox size={16}>
+            <FastForward size={15} />
+          </IconBox>
+          <span>탭하여 결과 바로 보기</span>
+        </button>
+      </div>
+    );
+  }
 
   if (phase === 'SHOWDOWN' || phase === 'MATCH_END') {
     return (
@@ -238,122 +266,137 @@ export function ActionBar({
 
   return (
     <div className="action-bar console-panel">
-      {raiseOpen && betBounds.canRaise && (
-        <div className="raise-panel">
-          {isSingleRaiseStep ? (
-            <div className="raise-top tnum" style={{ justifyContent: 'center' }}>
-              <span style={{ color: 'var(--gold-bright)', fontWeight: 900, fontSize: '13px' }}>
-                +1 레이즈 (총 {minR}칩) · 추가 +{extraFromCurrent}
-              </span>
-            </div>
-          ) : (
-            <>
-              <div className="raise-top tnum">
-                <span style={{ color: 'var(--text-muted)', fontWeight: 700 }}>
-                  총 투입 (Cap {maxR})
-                </span>
-                <span style={{ color: 'var(--gold-bright)', fontWeight: 900, fontSize: '13.5px' }}>
-                  {safeTarget}칩{' '}
-                  <span style={{ color: 'var(--text-secondary)', fontSize: '11px', fontWeight: 600 }}>
-                    (+{extraFromCurrent})
-                  </span>
-                </span>
-              </div>
-
-              <input
-                type="range"
-                className="noir-slider"
-                min={minR}
-                max={maxR}
-                step={1}
-                value={safeTarget}
-                onChange={(e) => setRaiseTarget(Number(e.target.value))}
-                aria-label="레이즈 금액 조절"
-              />
-
-              <div className="raise-quick-row tnum">
-                {quickButtons.map((qb) => (
-                  <button
-                    key={`${qb.label}-${qb.value}`}
-                    type="button"
-                    className={`raise-quick-btn ${safeTarget === qb.value ? 'active' : ''}`}
-                    onClick={() => setRaiseTarget(qb.value)}
-                  >
-                    {qb.label}
-                  </button>
-                ))}
-              </div>
-            </>
-          )}
-
-          <div className="action-row">
-            <button
-              type="button"
-              className="act-btn ghost"
-              style={{ flex: '0 0 74px', minHeight: '40px', fontSize: '12.5px' }}
-              onClick={() => setRaiseOpen(false)}
-            >
-              취소
-            </button>
-            <button
-              type="button"
-              className="act-btn gold"
-              style={{ minHeight: '40px', fontSize: '13px' }}
-              onClick={() => {
-                setRaiseOpen(false);
-                onRaise(safeTarget);
-              }}
-            >
-              {isSingleRaiseStep ? `+1 레이즈 확정 (${minR})` : `레이즈 확정 ${safeTarget}`}
-            </button>
-          </div>
-        </div>
-      )}
-
-      {!raiseOpen && (
-        <div className="action-row">
-          {betBounds.canFold && (
-            <button
-              type="button"
-              className="act-btn crimson"
-              onClick={onFold}
-            >
-              <IconBox size={15}>
-                <XCircle size={14} />
-              </IconBox>
-              <span>폴드</span>
-            </button>
-          )}
-
-          {betBounds.canCheck ? (
-            <button type="button" className="act-btn emerald" onClick={onCheck}>
-              <IconBox size={15}>
-                <Check size={15} />
-              </IconBox>
-              <span>체크</span>
-            </button>
-          ) : (
-            <button
-              type="button"
-              className="act-btn emerald"
-              disabled={!betBounds.canCall}
-              onClick={onCall}
-            >
-              <span className="tnum">콜 {betBounds.toCall}</span>
-            </button>
-          )}
-
+      {/* Main 3-button betting row stays mounted at constant height */}
+      <div className="action-row">
+        {betBounds.canFold && (
           <button
             type="button"
-            className="act-btn outline-gold"
-            disabled={!betBounds.canRaise}
-            onClick={toggleRaise}
+            className="act-btn crimson"
+            onClick={onFold}
           >
-            <span>레이즈</span>
-            {!betBounds.canRaise && <span className="act-btn-sub">(상한)</span>}
+            <IconBox size={15}>
+              <XCircle size={14} />
+            </IconBox>
+            <span>폴드</span>
           </button>
-        </div>
-      )}
+        )}
+
+        {betBounds.canCheck ? (
+          <button type="button" className="act-btn emerald" onClick={onCheck}>
+            <IconBox size={15}>
+              <Check size={15} />
+            </IconBox>
+            <span>체크</span>
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="act-btn emerald"
+            disabled={!betBounds.canCall}
+            onClick={onCall}
+          >
+            <span className="tnum">콜 {betBounds.toCall}</span>
+          </button>
+        )}
+
+        <button
+          type="button"
+          className="act-btn outline-gold"
+          disabled={!betBounds.canRaise}
+          onClick={toggleRaise}
+        >
+          <span>레이즈</span>
+          {!betBounds.canRaise && <span className="act-btn-sub">(상한)</span>}
+        </button>
+      </div>
+
+      {/* Overlay bottom sheet portaled to document.body so z-index:46 clears .game-header (15) */}
+      {raiseOpen &&
+        betBounds.canRaise &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            className="raise-sheet-backdrop"
+            role="dialog"
+            aria-modal="true"
+            aria-label="레이즈 금액 설정"
+            onClick={() => setRaiseOpen(false)}
+          >
+            <div
+              className="raise-sheet console-panel"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {isSingleRaiseStep ? (
+                <div className="raise-top tnum" style={{ justifyContent: 'center' }}>
+                  <span style={{ color: 'var(--gold-bright)', fontWeight: 900, fontSize: '13.5px' }}>
+                    +1 레이즈 (총 {minR}칩) · 추가 +{extraFromCurrent}
+                  </span>
+                </div>
+              ) : (
+                <>
+                  <div className="raise-top tnum">
+                    <span style={{ color: 'var(--text-muted)', fontWeight: 700 }}>
+                      총 투입 (Cap {maxR})
+                    </span>
+                    <span style={{ color: 'var(--gold-bright)', fontWeight: 900, fontSize: '14px' }}>
+                      {safeTarget}칩{' '}
+                      <span style={{ color: 'var(--text-secondary)', fontSize: '11.5px', fontWeight: 600 }}>
+                        (+{extraFromCurrent})
+                      </span>
+                    </span>
+                  </div>
+
+                  <input
+                    type="range"
+                    className="noir-slider"
+                    min={minR}
+                    max={maxR}
+                    step={1}
+                    value={safeTarget}
+                    onChange={(e) => setRaiseTarget(Number(e.target.value))}
+                    aria-label="레이즈 금액 조절"
+                  />
+
+                  <div className="raise-quick-row tnum">
+                    {quickButtons.map((qb) => (
+                      <button
+                        key={`${qb.label}-${qb.value}`}
+                        type="button"
+                        className={`raise-quick-btn ${safeTarget === qb.value ? 'active' : ''}`}
+                        onClick={() => setRaiseTarget(qb.value)}
+                      >
+                        {qb.label}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+
+              <div className="action-row">
+                <button
+                  type="button"
+                  className="act-btn ghost"
+                  style={{ flex: '0 0 78px', minHeight: '44px', fontSize: '13px' }}
+                  onClick={() => setRaiseOpen(false)}
+                >
+                  취소
+                </button>
+                <button
+                  type="button"
+                  className="act-btn gold"
+                  style={{ minHeight: '44px', fontSize: '13.5px' }}
+                  onClick={() => {
+                    setRaiseOpen(false);
+                    onRaise(safeTarget);
+                  }}
+                >
+                  {isSingleRaiseStep ? `+1 레이즈 확정 (${minR})` : `레이즈 확정 ${safeTarget}`}
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }

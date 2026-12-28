@@ -95,12 +95,40 @@ export function getOpponentCardRows<T>(cards: readonly T[], maxPerRow = 3): T[][
 }
 
 /**
- * Selects player CardView size tier to balance legibility and narrow-viewport fit.
+ * Selects player CardView size tier: always 'lg' (<=3 cards) or 'md' (4+ cards)
+ * so hand numerals and badges remain crisp and readable at any card count.
  */
-export function getPlayerCardSize(cardCount: number): 'lg' | 'md' | 'sm' {
-  if (cardCount <= 3) return 'lg';
-  if (cardCount <= 5) return 'md';
-  return 'sm';
+export function getPlayerCardSize(cardCount: number): 'lg' | 'md' {
+  return cardCount <= 3 ? 'lg' : 'md';
+}
+
+/**
+ * Computes responsive horizontal marginLeft (px) between fanned player cards
+ * from the measured container width, keeping cards unclipped with subtle overlap
+ * only when needed on very large hands (8+ cards).
+ */
+export function getDynamicFanMargin(
+  cardCount: number,
+  cardSize: 'lg' | 'md',
+  availableWidthPx = 332,
+): number {
+  if (cardCount <= 1) return 0;
+  const cardW = cardSize === 'lg' ? 62 : 48;
+  const rawGap = (availableWidthPx - cardW * cardCount) / (cardCount - 1);
+  return Math.floor(Math.max(-16, Math.min(8, rawGap)));
+}
+
+/**
+ * Strips leading player name prefix from an action toast string so compact
+ * opponent seat bubbles show action text only (e.g. '방패(신중) 체크' -> '체크').
+ */
+export function formatSeatToastAction(text: string): string {
+  const trimmed = text.trim();
+  if (!trimmed) return '';
+  const parenMatch = /^[^\s]+\([^)]*\)\s+(.+)$/.exec(trimmed);
+  if (parenMatch) return parenMatch[1].trim();
+  if (trimmed.startsWith('나 ')) return trimmed.slice(2).trim();
+  return trimmed;
 }
 
 /**

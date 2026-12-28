@@ -1,8 +1,12 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Sparkles } from 'lucide-react';
 import { getPlayerAvatarUrl } from '../assets/avatars';
 import type { PlayerState, RoundPhase } from '../game/types';
-import { getFanTransform, getPlayerCardSize } from '../utils/tableLayout';
+import {
+  getDynamicFanMargin,
+  getFanTransform,
+  getPlayerCardSize,
+} from '../utils/tableLayout';
 import { CardView } from './CardView';
 import { ChipStackView } from './ChipStackView';
 import { IconBox } from './IconBox';
@@ -37,6 +41,32 @@ export function PlayerHand({
   isBonusWinner = false,
 }: PlayerHandProps) {
   const [avatarError, setAvatarError] = useState(false);
+  const [handWidth, setHandWidth] = useState(322);
+  const handRowRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const el = handRowRef.current;
+    if (!el) return;
+    const updateWidth = () => {
+      const rectW = el.getBoundingClientRect().width;
+      const cs =
+        typeof window !== 'undefined' && typeof window.getComputedStyle === 'function'
+          ? window.getComputedStyle(el)
+          : null;
+      const padL = cs ? parseFloat(cs.paddingLeft) || 0 : 0;
+      const padR = cs ? parseFloat(cs.paddingRight) || 0 : 0;
+      const innerW = Math.floor(rectW - padL - padR);
+      if (innerW > 0) setHandWidth(innerW);
+    };
+    updateWidth();
+    if (typeof ResizeObserver !== 'undefined') {
+      const observer = new ResizeObserver(updateWidth);
+      observer.observe(el);
+      return () => observer.disconnect();
+    }
+    return undefined;
+  }, [player.eliminated]);
+
   const avatarUrl = getPlayerAvatarUrl(player);
   const sum = player.hand.reduce((acc, c) => acc + c.value, 0);
   const diff = sum - limit;
@@ -55,6 +85,7 @@ export function PlayerHand({
   }
 
   const cardSize = getPlayerCardSize(player.hand.length);
+  const dynamicMargin = getDynamicFanMargin(player.hand.length, cardSize, handWidth);
 
   const zoneClasses = [
     'player-zone',
@@ -95,10 +126,10 @@ export function PlayerHand({
       {player.eliminated ? (
         <div className="player-spectate-banner">
           <span className="status-badge out">OUT</span>
-          <span>관전 중 · 남은 AI 승부를 지켜보거나 결과를 즉시 확인할 수 있습니다</span>
+          <span>남은 AI 승부를 지켜보는 중입니다</span>
         </div>
       ) : (
-        <div className="player-hand-cards">
+        <div className="player-hand-cards" ref={handRowRef}>
           {player.hand.map((card, idx) => {
             const isSelected = isChooseReveal && selectedCardId === card.id;
             const fan = getFanTransform(idx, player.hand.length, isChooseReveal);
@@ -118,7 +149,7 @@ export function PlayerHand({
                 dimmed={player.folded}
                 fanStyle={{
                   transform: `translateY(${liftY}px) rotate(${rot}deg) scale(${scale})`,
-                  marginLeft: idx === 0 ? '0px' : `${fan.marginLeft}px`,
+                  marginLeft: idx === 0 ? '0px' : `${dynamicMargin}px`,
                   zIndex: isSelected ? 30 : idx + 1,
                   transformOrigin: 'center bottom',
                 }}
@@ -182,7 +213,7 @@ export function PlayerHand({
 
         <div className="player-right-pills">
           {player.eliminated ? (
-            <span className="status-badge out">관전 중</span>
+            <span className="status-badge out">OUT</span>
           ) : (
             <>
               <span className={`delta-pill tnum ${deltaClass}`}>

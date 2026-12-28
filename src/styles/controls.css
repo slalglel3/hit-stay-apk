@@ -109,15 +109,30 @@
   opacity: 0.88;
 }
 
-/* Raise Panel Inline Expansion */
-.raise-panel {
+/* Raise Overlay Bottom Sheet (table height never shrinks!) */
+.raise-sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 46;
+  background: rgba(5, 7, 11, 0.42);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 0 10px max(env(safe-area-inset-bottom, 0px), 10px);
+}
+
+.raise-sheet {
+  width: 100%;
+  max-width: 440px;
+  border-radius: var(--radius-xl);
+  padding: 12px 14px;
   display: flex;
   flex-direction: column;
-  gap: 7px;
-  padding: 8px 10px;
-  border-radius: var(--radius-md);
-  background: rgba(11, 13, 18, 0.82);
-  border: 1px solid rgba(212, 175, 55, 0.35);
+  gap: 10px;
+  background: linear-gradient(180deg, #1E2430 0%, #10141C 100%);
+  border: 1.5px solid rgba(212, 175, 55, 0.42);
+  box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  animation: sheetRise 0.16s ease-out;
 }
 
 .raise-top {
@@ -199,26 +214,6 @@ input[type='range'].noir-slider::-webkit-slider-thumb {
 
 .thinking-dots span:nth-child(2) { animation-delay: 0.16s; }
 .thinking-dots span:nth-child(3) { animation-delay: 0.32s; }
-
-/* Subtle Skip Hint Pill during Stage 1/2 Showdown (anchored over inert ActionBar center) */
-.skip-hint-pill {
-  position: absolute;
-  bottom: max(env(safe-area-inset-bottom, 0px), 16px);
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 6px 15px;
-  border-radius: var(--radius-pill);
-  background: rgba(12, 16, 22, 0.92);
-  border: 1px solid rgba(243, 209, 121, 0.45);
-  color: var(--stud-gold);
-  font-size: 11px;
-  font-weight: 700;
-  opacity: 0.92;
-  z-index: 66;
-  pointer-events: none;
-  white-space: nowrap;
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.65);
-}
 
 
 /* ==========================================================================
@@ -620,6 +615,12 @@ input[type='range'].noir-slider::-webkit-slider-thumb {
   border: 1px solid var(--border-strong);
   position: relative;
   padding: 2px;
+}
+
+.toggle-switch::after {
+  content: '';
+  position: absolute;
+  inset: -10px -4px;
 }
 
 .toggle-switch.on {

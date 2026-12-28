@@ -1,5 +1,6 @@
 import { ScrollText, X } from 'lucide-react';
 import type { RoundLogEntry, ShowdownResult } from '../game/types';
+import { getShortSeatName } from '../utils/tableLayout';
 import { IconBox } from './IconBox';
 
 interface LogModalProps {
@@ -110,7 +111,7 @@ export function LogModal({ open, logs, onClose }: LogModalProps) {
                         <strong className="tnum" style={{ color: 'var(--gold-bright)' }}>
                           {entry.pot}
                         </strong>{' '}
-                        → {entry.winnerNames.join(', ')}
+                        → {entry.winnerNames.map((n) => getShortSeatName(n)).join(', ')}
                       </span>
                       <span className="tnum" style={{ color: 'var(--text-muted)' }}>
                         내 패{' '}

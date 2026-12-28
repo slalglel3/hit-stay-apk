@@ -414,23 +414,13 @@ describe('persistence: stats & aggregation', () => {
       roundStartHumanChips: 3,
       players: makeSampleState().players.map((p) => (p.isHuman ? { ...p, chips: 0, eliminated: false } : p)),
     });
-    expect(
-      isSpectatingRound(
-        bustOutRoundState,
-        makeLogEntry(4, { humanDelta: -3, humanSum: 11, humanBust: true }),
-      ),
-    ).toBe(false);
+    expect(isSpectatingRound(bustOutRoundState)).toBe(false);
 
     const spectatingState = makeSampleState({
       roundStartHumanChips: 0,
       players: makeSampleState().players.map((p) => (p.isHuman ? { ...p, chips: 0, eliminated: true, hand: [] } : p)),
     });
-    expect(
-      isSpectatingRound(
-        spectatingState,
-        makeLogEntry(5, { humanDelta: 0, humanSum: 0, humanBust: false, humanFolded: true }),
-      ),
-    ).toBe(true);
+    expect(isSpectatingRound(spectatingState)).toBe(true);
   });
 
   it('handles throwing storage gracefully', () => {

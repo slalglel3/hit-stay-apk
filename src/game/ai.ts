@@ -1,6 +1,6 @@
-import { estimateOpponentSumDistribution, getNextHitStats } from './probability';
+import { estimateOpponentSumDistribution, getNextHitStats, getRemainingCountsForViewer } from './probability';
 import { getActivePlayers, getBetBounds, getHandSum, getVisibleSum, isBust } from './rules';
-import type { Card, Difficulty, GameAction, GameState, Persona } from './types';
+import { CARD_VALUES, type Card, type Difficulty, type GameAction, type GameState, type Persona } from './types';
 
 type Rng = () => number;
 
@@ -99,6 +99,39 @@ export function estimateWinProbability(
       winAllProb *= clamp(pBeatOpp, 0.02, 0.99);
     }
   }
+
+  // Finite-deck correlation dampening for multi-opponent master estimates (35-card pool).
+  if (difficulty === 'master' && opponents.length >= 2) {
+    const counts = getRemainingCountsForViewer(state, playerId);
+    let remainingPool = 0;
+    for (const v of CARD_VALUES) {
+      remainingPool += counts[v];
+    }
+    let totalOppHidden = 0;
+    for (const opp of opponents) {
+      for (const c of opp.hand) {
+        if (!c.revealed) totalOppHidden++;
+      }
+    }
+    const depletion = remainingPool > 0 ? clamp(totalOppHidden / remainingPool, 0, 1) : 0;
+    const extraOpps = opponents.length - 1;
+
+    if (depletion > 0) {
+      if (allOppBustProb > 0 && allOppBustProb < 1) {
+        // Simultaneous busts across multiple opponents are negatively correlated in a finite deck.
+        const bustExponent = 1 + 0.12 * extraOpps * depletion;
+        allOppBustProb = clamp(Math.pow(allOppBustProb, bustExponent), 0, 1);
+      }
+      if (!myBust && winAllProb > 0 && winAllProb < 1) {
+        // Dampen over-pessimistic independent product in 3-5 player games.
+        const winExponent = 1 / (1 + 0.08 * extraOpps * depletion);
+        winAllProb = clamp(Math.pow(winAllProb, winExponent), 0, 1);
+      }
+    }
+  }
+
+  allOppBustProb = clamp(allOppBustProb, 0, 1);
+  winAllProb = clamp(winAllProb, 0, 1);
 
   if (myBust) {
     // If no opponent can possibly bust, dead hand has strictly 0% win probability.

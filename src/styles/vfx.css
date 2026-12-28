@@ -348,47 +348,14 @@
   .home-title { font-size: 24px; }
 }
 
-/* Raise-open compression so ai-2 <-> dieTray always keeps >= 4px clearance on 360x740 & 360x640 */
-.app-shell[data-raise-open="true"] .raise-panel {
-  padding: 6px 8px;
-  gap: 5px;
-}
-
-.app-shell[data-raise-open="true"] .felt-die-tray-slot {
-  top: 43%;
-}
-
-.app-shell[data-raise-open="true"] .felt-bottom-hero-row {
-  top: 74%;
-}
-
-.app-shell[data-raise-open="true"] .die-tray-wrap {
-  width: 60px;
-  height: 50px;
-  min-width: 60px;
-  min-height: 50px;
-}
-
-.app-shell[data-raise-open="true"] .player-hand-cards {
-  min-height: 70px;
-  padding-top: 8px;
-}
-
-.app-shell[data-raise-open="true"] .opp-count-3 .casino-seat-anchor:nth-child(2) {
-  top: 14.5% !important;
-}
-
-.app-shell[data-raise-open="true"] .casino-table-stage {
-  min-height: 205px;
-}
-
 @media (max-height: 680px) {
-  .game-header { height: 34px; min-height: 34px; }
+  .game-header { height: 38px; min-height: 38px; }
+  .icon-btn { height: 34px; min-height: 34px; min-width: 34px; }
   .casino-table-stage { min-height: 210px; }
   .die-tray-wrap { width: 62px; height: 52px; min-width: 62px; min-height: 52px; }
   .felt-limit-pill { font-size: 9.5px; padding: 1px 8px; }
   .felt-pot-pill { font-size: 11px; padding: 2px 10px; }
-  .felt-bet-meta { font-size: 10px; }
+  .felt-bet-meta { font-size: 9.5px; }
   .player-hand-cards { min-height: 74px; padding: 10px 2px 2px; }
   .action-bar { padding: 5px 7px; min-height: 50px; }
   .act-btn { min-height: 40px; }

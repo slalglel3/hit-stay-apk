@@ -45,6 +45,8 @@ export function App() {
     humanStay,
     nextRound,
     fastForwardToMatchEnd,
+    raiseOpen,
+    setRaiseOpen,
     isAiThinking,
     exitToast,
     vfx,
@@ -52,7 +54,6 @@ export function App() {
 
   const [selectedRevealCardId, setSelectedRevealCardId] = useState<string | null>(null);
   const [visibleToastSeq, setVisibleToastSeq] = useState<number | null>(null);
-  const [raiseOpen, setRaiseOpen] = useState<boolean>(false);
 
   // Reset reveal card selection whenever round or phase changes
   useEffect(() => {
@@ -147,12 +148,12 @@ export function App() {
       ? state.lastActionToast.text
       : null;
 
-  // Allow header, modals, and drawers to receive taps immediately even during showdown VFX
+  // Allow header, modals, drawers, and raise sheet to receive taps immediately even during showdown VFX
   const handleSkipCapture = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (!vfx.isSkippable || activeModal !== null || counterOpen) return;
+    if (!vfx.isSkippable || activeModal !== null || counterOpen || raiseOpen) return;
     const target = e.target as HTMLElement | null;
     if (
-      target?.closest('.game-header, .modal-sheet, .overlay-backdrop, .drawer-sheet')
+      target?.closest('.game-header, .modal-sheet, .overlay-backdrop, .drawer-sheet, .raise-sheet-backdrop')
     ) {
       return;
     }
@@ -187,10 +188,7 @@ export function App() {
           onOpenSettings={() => setActiveModal('settings')}
         />
       ) : (
-        <div
-          className="app-shell safe-container table-felt-bg"
-          data-raise-open={raiseOpen ? 'true' : 'false'}
-        >
+        <div className="app-shell safe-container table-felt-bg">
           {/* Top Slim Header */}
           <header className="game-header">
             <div className="header-info">
@@ -251,13 +249,6 @@ export function App() {
             </div>
           </header>
 
-          {/* System Round-Start Banner Toast (never attached to AI seat) */}
-          {systemToastText && (
-            <div className="system-round-toast tnum" role="status" aria-live="polite">
-              {systemToastText}
-            </div>
-          )}
-
           {/* Main Portrait Table */}
           <main className="game-table">
             {/* 3/4 High-Angle Emerald Casino Table with Symmetric Arc Opponents & Felt Hero */}
@@ -292,6 +283,7 @@ export function App() {
                   isHumanTurn={isHumanTurn}
                   potBounceSeq={vfx.potBounceSeq}
                   dieRollSeq={vfx.dieRollSeq}
+                  systemToastText={systemToastText}
                 />
               }
             />
@@ -326,6 +318,10 @@ export function App() {
               betBounds={betBounds}
               selectedRevealCardId={selectedRevealCardId}
               selectedRevealValue={selectedRevealCard ? selectedRevealCard.value : null}
+              raiseOpen={raiseOpen}
+              onRaiseOpenChange={setRaiseOpen}
+              isSkippable={vfx.isSkippable && activeModal === null && !counterOpen}
+              onSkipShowdown={vfx.skipActiveSequence}
               onConfirmReveal={handleConfirmReveal}
               onCheck={humanCheck}
               onCall={humanCall}
@@ -335,16 +331,8 @@ export function App() {
               onStay={humanStay}
               onOpenShowdown={() => setShowdownVisible(true)}
               onFastForward={fastForwardToMatchEnd}
-              onRaiseOpenChange={setRaiseOpen}
             />
           </main>
-
-          {/* Subtle Skip Hint Pill during Stage 1/2 Showdown (only when no modal/drawer open) */}
-          {vfx.isSkippable && activeModal === null && !counterOpen && (
-            <div className="skip-hint-pill" aria-hidden="true">
-              탭하면 결과 바로 보기
-            </div>
-          )}
 
           {/* Card Counter Drawer (hidden by default) */}
           <CounterDrawer

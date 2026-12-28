@@ -219,4 +219,87 @@ describe('AI difficulty & persona behavior', () => {
       }
     }
   });
+
+  it('applies bounded, monotonic finite-deck correlation adjustment for 5-player master AI and preserves dead-hand 0', () => {
+    const base = createMatch(
+      {
+        playerCount: 5,
+        startingChips: 30,
+        difficulty: 'master',
+        endMode: 'last_standing',
+      },
+      createSeededRng(707),
+    );
+
+    const build5p = (myCards: Card[], opp0AllRevealedSafe = false): GameState => ({
+      ...base,
+      phase: 'BETTING_2',
+      limit: 8,
+      pot: 40,
+      currentBet: 2,
+      activeTurnPlayerId: base.players[1].id,
+      players: base.players.map((p, idx) => {
+        if (idx === 1) {
+          return {
+            ...p,
+            persona: 'aggressive',
+            committedThisRound: 1,
+            stayed: true,
+            hand: myCards,
+          };
+        }
+        if (idx === 0 && opp0AllRevealedSafe) {
+          return {
+            ...p,
+            committedThisRound: 2,
+            stayed: true,
+            hand: [makeCard('o0-1', 4, true), makeCard('o0-2', 3, true), makeCard('o0-3', 1, true)],
+          };
+        }
+        return {
+          ...p,
+          committedThisRound: 2,
+          stayed: true,
+          hand: [
+            makeCard(`o${idx}-1`, 3, true),
+            makeCard(`o${idx}-2`, 2, false),
+            makeCard(`o${idx}-3`, 1, false),
+          ],
+        };
+      }),
+    });
+
+    const pLow = estimateWinProbability(
+      build5p([makeCard('m1', 1, true), makeCard('m2', 1, false), makeCard('m3', 1, false)]),
+      base.players[1].id,
+      'master',
+    );
+    const pMid = estimateWinProbability(
+      build5p([makeCard('m1', 3, true), makeCard('m2', 2, false), makeCard('m3', 1, false)]),
+      base.players[1].id,
+      'master',
+    );
+    const pHigh = estimateWinProbability(
+      build5p([makeCard('m1', 4, true), makeCard('m2', 3, false), makeCard('m3', 1, false)]),
+      base.players[1].id,
+      'master',
+    );
+
+    expect(pLow).toBeGreaterThanOrEqual(0);
+    expect(pHigh).toBeLessThanOrEqual(1);
+    expect(pLow).toBeLessThan(pMid);
+    expect(pMid).toBeLessThan(pHigh);
+
+    // Dead hand in 5-player BETTING_2 still returns exact 0 and always folds
+    const dead5p = build5p(
+      [makeCard('d1', 7, true), makeCard('d2', 5, false), makeCard('d3', 1, false)],
+      true,
+    );
+    expect(estimateWinProbability(dead5p, base.players[1].id, 'master')).toBe(0);
+    for (let seed = 0; seed < 20; seed++) {
+      expect(chooseAiBetAction(dead5p, base.players[1].id, createSeededRng(seed + 1)).type).toBe(
+        'BET_FOLD',
+      );
+    }
+  });
 });

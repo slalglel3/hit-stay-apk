@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Coins, Crown, Home, RotateCcw, Sparkles, Trophy, X } from 'lucide-react';
 import { TROPHY_GOLD_URL } from '../assets/atlas';
-import type { GameState, ShowdownResult } from '../game/types';
+import { PERSONA_LABELS, type GameState, type ShowdownResult } from '../game/types';
+import { getShortSeatName } from '../utils/tableLayout';
 import { CardView } from './CardView';
 import { IconBox } from './IconBox';
 
@@ -165,13 +166,32 @@ export function ShowdownOverlay({
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '1px' }}>
                         <span
                           style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '5px',
                             fontSize: '13.5px',
                             fontWeight: 800,
                             color: p.isHuman ? 'var(--gold-bright)' : 'var(--text-main)',
                           }}
                         >
-                          {p.name}
-                          {idx === 0 ? ' 👑' : ''}
+                          <span>
+                            {getShortSeatName(p.name)}
+                            {idx === 0 ? ' 👑' : ''}
+                          </span>
+                          {p.persona && (
+                            <span
+                              style={{
+                                fontSize: '9.5px',
+                                fontWeight: 700,
+                                padding: '1px 5px',
+                                borderRadius: '999px',
+                                background: 'rgba(255,255,255,0.08)',
+                                color: 'var(--text-muted)',
+                              }}
+                            >
+                              {PERSONA_LABELS[p.persona]}
+                            </span>
+                          )}
                         </span>
                         <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
                           {p.eliminated ? '탈락' : '생존'}
@@ -274,7 +294,7 @@ export function ShowdownOverlay({
               </span>
               <span className="tnum" style={{ fontSize: '15px', fontWeight: 900 }}>
                 팟 {showdown.potDistributed}칩 →{' '}
-                {showdown.winners.map((w) => w.name).join(', ')}
+                {showdown.winners.map((w) => getShortSeatName(w.name)).join(', ')}
               </span>
               <span className="tnum" style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
                 한계 숫자 {state.limit}
@@ -285,6 +305,7 @@ export function ShowdownOverlay({
               {showdown.rankings.map((r) => {
                 const winInfo = winnerMap.get(r.playerId);
                 const isWinner = Boolean(winInfo);
+                const playerObj = state.players.find((p) => p.id === r.playerId);
                 const pct =
                   state.limit > 0
                     ? Math.max(0, Math.min(100, (Math.max(0, r.sum) / state.limit) * 100))
@@ -318,8 +339,22 @@ export function ShowdownOverlay({
                             color: isWinner ? 'var(--gold-bright)' : 'var(--text-main)',
                           }}
                         >
-                          {r.name}
+                          {getShortSeatName(r.name)}
                         </span>
+                        {playerObj?.persona && (
+                          <span
+                            style={{
+                              fontSize: '9.5px',
+                              fontWeight: 700,
+                              padding: '1px 5px',
+                              borderRadius: '999px',
+                              background: 'rgba(255,255,255,0.08)',
+                              color: 'var(--text-muted)',
+                            }}
+                          >
+                            {PERSONA_LABELS[playerObj.persona]}
+                          </span>
+                        )}
                         {isWinner && (
                           <span className="status-badge turn">승리</span>
                         )}

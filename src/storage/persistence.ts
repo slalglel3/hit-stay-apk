@@ -458,15 +458,9 @@ export function saveSettings(settings: AppSettings, storage?: StorageLike): bool
   }
 }
 
-export function isSpectatingRound(state: GameState, entry: RoundLogEntry): boolean {
+export function isSpectatingRound(state: GameState): boolean {
   const human = state.players.find((p) => p.isHuman);
-  if (!human) return false;
-  return (
-    human.eliminated &&
-    state.roundStartHumanChips === 0 &&
-    entry.humanDelta === 0 &&
-    entry.humanSum === 0
-  );
+  return Boolean(human?.eliminated);
 }
 
 export function recordRoundStats(
